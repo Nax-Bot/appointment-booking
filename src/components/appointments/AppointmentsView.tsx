@@ -9,9 +9,9 @@ import { Role } from "@/types/api";
 import { AppointmentDetail } from "@/types/booking";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import SuccessMessage from "@/components/ui/SuccessMessage";
+import PageHeader from "@/components/ui/PageHeader";
 import AppointmentCard from "@/components/appointments/AppointmentCard";
 import CancelAppointmentModal from "@/components/appointments/CancelAppointmentModal";
-import PageHeader from "@/components/ui/PageHeader";
 
 // Les filtres : la valeur envoyée au backend (?status=) et le texte de la pastille.
 // "" = pas de filtre.
@@ -172,14 +172,54 @@ export default function AppointmentsView({ role }: AppointmentsViewProps) {
         emptyTitle = "Aucun rendez-vous avec ce statut.";
     }
 
-    const isClient = role === "CLIENT";
-    // Le client voit un onglet à la fois ; le professionnel voit tout
-    const showUpcoming = isClient === false || tab === "upcoming";
-    const showPast = isClient === false || tab === "past";
+    // Client et professionnel : un onglet à la fois (« À venir » / « Passés »)
+    const showUpcoming = tab === "upcoming";
+    const showPast = tab === "past";
+
+    // Les deux onglets « À venir » / « Passés », avec leur nombre de rendez-vous (client et professionnel)
+    const tabsBar = (
+        <div className={"animate-rise relative inline-flex rounded-full border border-line bg-white p-1 shadow-sm " + (role === "CLIENT" ? "mt-6" : "mb-6")} style={{ animationDelay: "120ms" }}>
+            {(
+                [
+                    { value: "upcoming", label: "À venir", count: upcoming.length },
+                    { value: "past", label: "Passés", count: past.length },
+                ] as const
+            ).map((item) => {
+                const active = tab === item.value;
+                let tabClass = "text-ink/70 hover:text-ink";
+                if (active) {
+                    tabClass = "bg-primary text-white shadow-sm";
+                }
+                return (
+                    <button
+                        key={item.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setTab(item.value)}
+                        className={
+                            "rounded-full px-5 py-1.5 text-sm font-medium transition-all duration-200 " +
+                            tabClass
+                        }
+                    >
+                        {item.label}
+                        {/* Le nombre reste affiché (largeur fixe) : le bouton ne change jamais de taille */}
+                        <span
+                            className={
+                                "ml-2 inline-block min-w-4 text-center text-xs tabular-nums " +
+                                (active ? "text-white/80" : "text-muted")
+                            }
+                        >
+                            {hasLoadedOnce ? item.count : "·"}
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
 
     return (
         <div>
-            {isClient ? (
+            {role === "CLIENT" ? (
                 <section className="relative mb-8 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-tint via-white to-white p-6 sm:p-8">
                     <div className="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
                     <h1 className="animate-rise relative text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
@@ -188,47 +228,13 @@ export default function AppointmentsView({ role }: AppointmentsViewProps) {
                     <p className="animate-rise relative mt-2 max-w-2xl text-sm text-muted" style={{ animationDelay: "60ms" }}>
                         {intro}
                     </p>
-                    {/* Les deux onglets, avec leur nombre de rendez-vous */}
-                    <div className="animate-rise relative mt-6 inline-flex rounded-full border border-line bg-white p-1 shadow-sm" style={{ animationDelay: "120ms" }}>
-                        {(
-                            [
-                                { value: "upcoming", label: "À venir", count: upcoming.length },
-                                { value: "past", label: "Passés", count: past.length },
-                            ] as const
-                        ).map((item) => {
-                            const active = tab === item.value;
-                            let tabClass = "text-ink/70 hover:text-ink";
-                            if (active) {
-                                tabClass = "bg-primary text-white shadow-sm";
-                            }
-                            return (
-                                <button
-                                    key={item.value}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => setTab(item.value)}
-                                    className={
-                                        "rounded-full px-5 py-1.5 text-sm font-medium transition-all duration-200 " +
-                                        tabClass
-                                    }
-                                >
-                                    {item.label}
-                                    {/* Le nombre reste affiché (largeur fixe) : le bouton ne change jamais de taille */}
-                                    <span
-                                        className={
-                                            "ml-2 inline-block min-w-4 text-center text-xs tabular-nums " +
-                                            (active ? "text-white/80" : "text-muted")
-                                        }
-                                    >
-                                        {hasLoadedOnce ? item.count : "·"}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    {role === "CLIENT" && tabsBar}
                 </section>
             ) : (
-                <PageHeader title="Mes rendez-vous" description={intro} />
+                <>
+                    <PageHeader title="Mes rendez-vous" description={intro} />
+                    {tabsBar}
+                </>
             )}
 
             {/* Les pastilles de filtre */}
@@ -301,16 +307,20 @@ export default function AppointmentsView({ role }: AppointmentsViewProps) {
 
                 {hasLoadedOnce && loadError === "" && items.length > 0 && (
                     <div>
-                        {isClient && tab === "upcoming" && upcoming.length === 0 && (
+                        {tab === "upcoming" && upcoming.length === 0 && (
                             <div className="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
                                 <CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted" />
                                 <p className="font-medium text-ink">Aucun rendez-vous à venir.</p>
-                                <Link href="/services" className="mt-2 inline-block text-sm font-medium text-primary underline">
-                                    Trouver un professionnel
-                                </Link>
+                                {role === "CLIENT" ? (
+                                    <Link href="/services" className="mt-2 inline-block text-sm font-medium text-primary underline">
+                                        Trouver un professionnel
+                                    </Link>
+                                ) : (
+                                    <p className="mt-1 text-sm text-muted">Les prochains rendez-vous de vos clients apparaîtront ici.</p>
+                                )}
                             </div>
                         )}
-                        {isClient && tab === "past" && past.length === 0 && (
+                        {tab === "past" && past.length === 0 && (
                             <div className="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
                                 <CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted" />
                                 <p className="font-medium text-ink">Aucun rendez-vous passé.</p>
@@ -318,7 +328,7 @@ export default function AppointmentsView({ role }: AppointmentsViewProps) {
                         )}
                         {showUpcoming && upcoming.length > 0 && (
                             <section className="mb-8">
-                                <h2 className={"mb-3 text-sm font-semibold tracking-wide text-muted uppercase " + (isClient ? "hidden" : "")}>
+                                <h2 className="hidden">
                                     À venir et en cours
                                 </h2>
                                 <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -339,7 +349,7 @@ export default function AppointmentsView({ role }: AppointmentsViewProps) {
 
                         {showPast && past.length > 0 && (
                             <section>
-                                <h2 className={"mb-3 text-sm font-semibold tracking-wide text-muted uppercase " + (isClient ? "hidden" : "")}>
+                                <h2 className="hidden">
                                     Passés
                                 </h2>
                                 <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
