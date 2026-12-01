@@ -44,10 +44,18 @@ export class PaymentService {
         private gateway: PaymentGateway,
         private settings: PaymentSettings,
         private notifier?: AppointmentNotifier
-    ) {}
+    ) { }
 
-    // Un professionnel enregistre (ou remplace) sa boutique Papi.
-    // L'ancienne boutique devient RETIRED : on garde l'historique, mais elle n'est plus utilisée.
+    /// MAINTENANCE DU BOUTIQUE PROFESSIONNEL ------------------------------------------------------
+
+    /**
+     * Un professionnel enregistre (ou remplace) sa boutique Papi.
+     * L'ancienne boutique devient RETIRED : on garde l'historique, mais elle n'est plus utilisée.
+     * @param { number } professionalId l'ID du professionnel
+     * @param { SetupPaymentAccountInput } input les données envoyer  
+     * @returns 
+     * 
+     */
     async setupAccount(professionalId: number, input: SetupPaymentAccountInput) {
         const apiKeyEnc = encryptSecret(input.apiKey);
         const webhookSecretEnc = encryptSecret(input.webhookSecret);
@@ -64,7 +72,11 @@ export class PaymentService {
         return { id: account.id, boutiqueCode: account.boutiqueCode, status: account.status };
     }
 
-    // Le professionnel a-t-il une boutique active ?
+    /**
+     * Verifie si une professionnel a une boutique active
+     * @param professionalId 
+     * @returns {{ configured: boolean, boutiqueCode: string}} 
+     */
     async getAccountStatus(professionalId: number) {
         const account = await this.paymentAccountRepository.findActiveByProfessional(professionalId);
         if (!account) {
@@ -73,7 +85,14 @@ export class PaymentService {
         return { configured: true, boutiqueCode: account.boutiqueCode };
     }
 
-    // Un client lance le paiement d'un de ses rendez-vous en attente
+    /// FLUX DU PAYEMENT DU CLIENT [ SERVICE ] ------------------------------------------------
+
+    /**
+     * Un client lance le paiement d'un de ses rendez-vous en attente
+     * @param { number } clientId ID client 
+     * @param { number } appointmentId ID rendez-vous
+     * @returns 
+     */
     async startPayment(clientId: number, appointmentId: number): Promise<StartPaymentResult> {
         const appointment = await this.appointmentRepository.findById(appointmentId);
         if (!appointment || appointment.clientId !== clientId) {
@@ -131,8 +150,15 @@ export class PaymentService {
         return { paymentUrl: link.paymentUrl, expiresAt: link.expiresAt.toISOString(), amount: amount };
     }
 
-    // Papi nous notifie. LA SEULE chose qui confirme un paiement.
-    // Ordre des vérifications : signature -> paiement connu -> même boutique -> même jeton -> même montant.
+    /**
+     * Papi nous notifie. LA SEULE chose qui confirme un paiement.
+     * Ordre des vérifications : 
+     * signature -> paiement connu -> même boutique -> même jeton -> même montant.
+     * @param accountId 
+     * @param rawBody 
+     * @param signatureHeader 
+     * @returns 
+     */
     async handleNotification(accountId: number, rawBody: string, signatureHeader: string | null): Promise<NotificationResult> {
         const account = await this.paymentAccountRepository.findById(accountId);
         if (!account) {
@@ -183,8 +209,14 @@ export class PaymentService {
         return "IGNORED"; // PENDING : on attend la suite
     }
 
-    // Paiement réussi : le paiement passe à PAID et le rendez-vous à CONFIRMED, ensemble ou pas du tout.
-    // Une notification rejouée ne fait rien (le paiement n'est plus PENDING).
+    /**
+     * Paiement réussi : le paiement passe à PAID et le rendez-vous à CONFIRMED, ensemble ou pas du tout.
+     * Une notification rejouée ne fait rien (le paiement n'est plus PENDING).
+     * @param paymentId 
+     * @param appointmentId 
+     * @param body 
+     * @returns 
+     */
     private async confirm(paymentId: number, appointmentId: number, body: any): Promise<NotificationResult> {
         let appointmentConfirmed = false;
 
@@ -221,7 +253,11 @@ export class PaymentService {
     }
 }
 
-// MVola, Airtel Money et Orange Money sont du mobile money ; BRED est une carte
+/**
+ * MVola, Airtel Money et Orange Money sont du mobile money ; BRED est une carte
+ * @param method 
+ * @returns 
+ */
 function mapPaymentMethod(method: unknown): "CARD" | "MOBILE_MONEY" | null {
     if (method === "BRED") return "CARD";
     if (method === "MVOLA" || method === "AIRTEL_MONEY" || method === "ORANGE_MONEY") return "MOBILE_MONEY";

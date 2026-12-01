@@ -11,7 +11,12 @@ export class PaymentController extends BaseController {
         this.paymentService = paymentService;
     }
 
-    // PUT /api/professionals/me/payment-account : enregistrer sa boutique Papi
+    /// PROFIL D'UTILISATEUR PROFESSIONEL ---------------------------------------------------------- 
+    /**
+     * PUT /api/professionals/me/payment-account : enregistrer sa boutique Papi
+     * @param req 
+     * @returns 
+     */
     async setupAccount(req: Request) {
         try {
             const session = await this.requireSession("PROFESSIONAL");
@@ -23,7 +28,10 @@ export class PaymentController extends BaseController {
         }
     }
 
-    // GET /api/professionals/me/payment-account : ma boutique est-elle configurée ?
+    /**
+     * GET /api/professionals/me/payment-account : ma boutique est-elle configurée ?
+     * @returns 
+     */
     async getAccountStatus() {
         try {
             const session = await this.requireSession("PROFESSIONAL");
@@ -34,7 +42,12 @@ export class PaymentController extends BaseController {
         }
     }
 
-    // POST /api/appointments/[id]/pay : le client obtient le lien pour payer
+    /// FLUX DE PAIEMENT PAPI POUR L'UTILISATEUR ----------------------------------------------------
+    /**
+     * POST /api/appointments/[id]/pay : le client obtient le lien pour payer
+     * @param idText 
+     * @returns 
+     */
     async startPayment(idText: string) {
         try {
             const session = await this.requireSession("CLIENT");
@@ -46,7 +59,12 @@ export class PaymentController extends BaseController {
         }
     }
 
-    // POST /api/payments/papi/notify/[accountId] : appelée par Papi (route publique, protégée par la signature)
+    /**
+     * POST /api/payments/papi/notify/[accountId] : appelée par Papi (route publique, protégée par la signature)
+     * @param req 
+     * @param accountIdText 
+     * @returns 
+     */
     async notify(req: Request, accountIdText: string) {
         try {
             const accountId = this.parseId(accountIdText);

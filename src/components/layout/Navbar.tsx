@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, LogOut } from "lucide-react";
+import { CalendarCheck, ChevronDown, LogOut } from "lucide-react";
 import { useSession } from "@/context/session-context";
 import { getInitials } from "@/lib/client/format/text-helpers";
 import RoutePrefetcher from "@/components/layout/RoutePrefetcher";
@@ -33,6 +33,12 @@ export default function Navbar({ groups }: NavbarProps) {
     const { user, logout } = useSession();
     const pathname = usePathname(); // l'adresse de la page actuelle, par exemple "/pro/services"
     const [loggingOut, setLoggingOut] = useState(false);
+    // Les sections repliées par la personne (par défaut, toutes sont dépliées)
+    const [collapsed, setCollapsed] = useState<string[]>([]);
+
+    function toggleGroup(title: string) {
+        setCollapsed((current) => (current.includes(title) ? current.filter((item) => item !== title) : [...current, title]));
+    }
 
     async function handleLogout() {
         setLoggingOut(true);
@@ -143,15 +149,27 @@ export default function Navbar({ groups }: NavbarProps) {
 
                 {/* Grand écran : les sections l'une sous l'autre, chacune avec son titre */}
                 <nav aria-label="Navigation principale" className="hidden flex-1 flex-col gap-5 lg:flex">
-                    {groups.map((group) => (
-                        <div key={group.title}>
-                            <p className="mb-1.5 flex items-center gap-2 px-3 text-[11px] font-semibold tracking-[0.12em] text-muted/80 uppercase">
-                                <span className="h-1.5 w-1.5 rounded-full bg-accent/70" />
-                                {group.title}
-                            </p>
-                            <div className="flex flex-col gap-0.5">{group.links.map((link) => renderLink(link))}</div>
-                        </div>
-                    ))}
+                    {groups.map((group) => {
+                        const isOpen = collapsed.includes(group.title) === false;
+                        return (
+                            <div key={group.title}>
+                                {/* Titre de section : une flèche vers le bas (pivote vers la droite quand c'est replié) */}
+                                <button
+                                    type="button"
+                                    onClick={() => toggleGroup(group.title)}
+                                    aria-expanded={isOpen}
+                                    className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-muted/80 uppercase transition-colors hover:bg-tint/70 hover:text-ink"
+                                >
+                                    {group.title}
+                                    <ChevronDown
+                                        className={"h-3.5 w-3.5 transition-transform duration-200 " + (isOpen ? "" : "-rotate-90")}
+                                        strokeWidth={2.5}
+                                    />
+                                </button>
+                                {isOpen && <div className="flex flex-col gap-0.5">{group.links.map((link) => renderLink(link))}</div>}
+                            </div>
+                        );
+                    })}
                 </nav>
 
                 {/* Grand écran : la personne connectée et la déconnexion, en bas de la colonne */}

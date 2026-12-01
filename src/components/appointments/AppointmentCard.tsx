@@ -36,11 +36,6 @@ export default function AppointmentCard({
     const start = toLocalParts(item.startDatetime);
     const end = toLocalParts(item.endDatetime);
 
-    let cardClass = "";
-    if (muted) {
-        cardClass = "opacity-70";
-    }
-
     // La date d'annulation (seulement pour un rendez-vous annulé)
     let cancelledText = "";
     if (item.cancelledAt !== null) {
@@ -49,108 +44,25 @@ export default function AppointmentCard({
             "Annulé le " + formatLongDate(cancelled.dateText, false) + " à " + cancelled.timeText;
     }
 
-    // Le client a sa propre présentation : bloc date, bandeau de couleur, bouton « Reprendre rendez-vous »
-    if (role === "CLIENT") {
-        return (
-            <ClientAppointmentCard
-                item={item}
-                muted={muted}
-                canCancel={canCancel}
-                onCancel={onCancel}
-                timeText={start.timeText + " – " + end.timeText}
-                dateText={start.dateText}
-                cancelledText={cancelledText}
-            />
-        );
-    }
-
     return (
-        <li
-            className={
-                "rounded-2xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md " + cardClass
-            }
-        >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-2xl font-bold text-ink">
-                        {start.timeText} – {end.timeText}
-                    </p>
-                    <p className="text-sm text-muted">{formatLongDate(start.dateText)}</p>
-                </div>
-                <span
-                    className={
-                        "rounded-full px-2.5 py-1 text-sm font-medium " + getStatusStyle(item.status)
-                    }
-                >
-                    {getStatusLabel(item.status)}
-                </span>
-            </div>
-
-            <p className="mt-3 text-lg font-semibold text-ink">{item.service.name}</p>
-
-            {/* Le professionnel voit son client (le client a sa propre carte, plus haut) */}
-            <div className="text-sm text-ink">
-                <p className="flex flex-wrap items-center gap-2">
-                    <span>Client : {clientName(item)}</span>
-                    {item.guest !== null && (
-                        <span className="rounded-full bg-page px-2 py-0.5 text-xs font-medium text-muted ring-1 ring-line ring-inset">
-                            Sans compte
-                        </span>
-                    )}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-muted">
-                    <Phone className="h-4 w-4" />
-                    {clientPhone(item) !== null ? clientPhone(item) : "Téléphone non renseigné"}
-                </p>
-            </div>
-
-            {item.priceAtBooking !== null && (
-                <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-primary">
-                    <Banknote className="h-4 w-4" />
-                    {formatPrice(item.priceAtBooking)}
-                </p>
-            )}
-
-            {item.notes !== null && (
-                <p className="mt-2 text-sm break-words whitespace-pre-line text-muted">
-                    Notes : {item.notes}
-                </p>
-            )}
-
-            {cancelledText !== "" && (
-                <div className="mt-3 rounded-lg bg-gray-100 p-3 text-sm text-ink">
-                    <p>{cancelledText}</p>
-                    {item.cancellationReason !== null && (
-                        <p className="mt-0.5 break-words text-muted">
-                            Motif : {item.cancellationReason}
-                        </p>
-                    )}
-                </div>
-            )}
-
-            {onOutcomeDone !== undefined && canMarkOutcome(item) && (
-                <div className="mt-4">
-                    <OutcomeActions item={item} onDone={onOutcomeDone} />
-                </div>
-            )}
-
-            {canCancel && (
-                <div className="mt-4 flex justify-end">
-                    <button
-                        type="button"
-                        onClick={() => onCancel(item)}
-                        className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
-                    >
-                        Annuler
-                    </button>
-                </div>
-            )}
-        </li>
+        <SharedAppointmentCard
+            item={item}
+            role={role}
+            muted={muted}
+            canCancel={canCancel}
+            onCancel={onCancel}
+            onOutcomeDone={onOutcomeDone}
+            timeText={start.timeText + " – " + end.timeText}
+            dateText={start.dateText}
+            cancelledText={cancelledText}
+        />
     );
 }
 
-interface ClientAppointmentCardProps {
+interface SharedAppointmentCardProps {
     item: AppointmentDetail;
+    role: Role;
+    onOutcomeDone?: () => void;
     muted: boolean;
     canCancel: boolean;
     onCancel: (item: AppointmentDetail) => void;
@@ -159,17 +71,21 @@ interface ClientAppointmentCardProps {
     cancelledText: string;
 }
 
-// La carte de rendez-vous du CLIENT : compacte, trois zones.
-// 1. le bloc date  2. les infos principales (service, heure, professionnel)  3. le prix et les actions
-function ClientAppointmentCard({
+// La carte de rendez-vous (client ET professionnel) : compacte, trois zones.
+// 1. le bloc date  2. les infos principales (service, heure, et l'autre personne)  3. le prix et les actions
+// Le client voit le professionnel ; le professionnel voit son client.
+function SharedAppointmentCard({
     item,
+    role,
+    onOutcomeDone,
     muted,
     canCancel,
     onCancel,
     timeText,
     dateText,
     cancelledText,
-}: ClientAppointmentCardProps) {
+}: SharedAppointmentCardProps) {
+    const isClient = role === "CLIENT";
     const date = new Date(dateText + "T00:00:00.000Z");
     const day = date.getUTCDate();
     const year = date.getUTCFullYear();
@@ -181,11 +97,11 @@ function ClientAppointmentCard({
         .replace(".", "");
 
     // On propose de reprendre rendez-vous quand celui-ci n'est plus à venir (passé ou annulé)
-    const canRebook = canCancel === false;
+    const canRebook = isClient && canCancel === false;
     const rebookHref = "/professionals/" + item.professional.userId + "?serviceId=" + item.service.id;
 
     // Un rendez-vous en attente (pas encore passé) se paie en ligne
-    const canPay = item.status === "PENDING" && canCancel;
+    const canPay = isClient && item.status === "PENDING" && canCancel;
     const hasFooter = item.priceAtBooking !== null || canCancel || canRebook;
 
     return (
@@ -231,17 +147,39 @@ function ClientAppointmentCard({
                         {timeText}
                     </p>
 
-                    <div className="mt-2 flex items-center gap-2">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tint text-[10px] font-bold text-primary">
-                            {getInitials(item.professional.firstName, item.professional.lastName)}
-                        </span>
-                        <p className="min-w-0 truncate text-sm text-ink">
-                            {item.professional.firstName} {item.professional.lastName}
-                            {item.professional.specialty !== null && (
-                                <span className="text-muted"> · {item.professional.specialty}</span>
-                            )}
-                        </p>
-                    </div>
+                    {isClient ? (
+                        <div className="mt-2 flex items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tint text-[10px] font-bold text-primary">
+                                {getInitials(item.professional.firstName, item.professional.lastName)}
+                            </span>
+                            <p className="min-w-0 truncate text-sm text-ink">
+                                {item.professional.firstName} {item.professional.lastName}
+                                {item.professional.specialty !== null && (
+                                    <span className="text-muted"> · {item.professional.specialty}</span>
+                                )}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="mt-2 flex items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tint text-[10px] font-bold text-primary">
+                                {getInitials(clientFirstWord(item), clientLastWord(item))}
+                            </span>
+                            <div className="min-w-0 text-sm leading-tight">
+                                <p className="flex items-center gap-2 text-ink">
+                                    <span className="truncate">{clientName(item)}</span>
+                                    {item.guest !== null && (
+                                        <span className="shrink-0 rounded-full bg-page px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-line ring-inset">
+                                            Sans compte
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                                    <Phone className="h-3 w-3" />
+                                    {clientPhone(item) !== null ? clientPhone(item) : "Téléphone non renseigné"}
+                                </p>
+                            </div>
+                        </div>
+                    )}
 
                     {item.notes !== null && (
                         <p className="mt-2 line-clamp-1 text-xs break-words text-muted" title={item.notes}>
@@ -261,6 +199,13 @@ function ClientAppointmentCard({
                     )}
                 </div>
             </div>
+
+            {/* Le professionnel clôture le rendez-vous (terminé / absent) */}
+            {isClient === false && onOutcomeDone !== undefined && canMarkOutcome(item) && (
+                <div className="px-4 pb-3">
+                    <OutcomeActions item={item} onDone={onOutcomeDone} />
+                </div>
+            )}
 
             {/* Pied de carte : le prix à gauche, les actions à droite */}
             {hasFooter && (
@@ -300,4 +245,14 @@ function ClientAppointmentCard({
             )}
         </li>
     );
+}
+
+// Prénom / nom du client pour les initiales (le nom complet est « Prénom Nom »)
+function clientFirstWord(item: AppointmentDetail): string {
+    return clientName(item).split(" ")[0] ?? "";
+}
+
+function clientLastWord(item: AppointmentDetail): string {
+    const words = clientName(item).split(" ");
+    return words.length > 1 ? (words[words.length - 1] ?? "") : "";
 }
