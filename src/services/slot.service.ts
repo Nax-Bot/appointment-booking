@@ -1,3 +1,4 @@
+import type { PaymentReconciler } from "@/lib/server/payments/payment-reconciler";
 import { UNPAID_HOLD_MINUTES, UNPAID_CANCEL_REASON } from "@/lib/server/payments/payment-rules";
 import { ProfessionalRepository } from "@/repositories/professional.repository";
 import { OfferRepository } from "@/repositories/offer.repository";
@@ -46,13 +47,18 @@ export class SlotService {
     private unavailabilityRepository: UnavailabilityRepository;
     private appointmentRepository: AppointmentRepository;
 
+    // Facultatif : vérifie auprès de Papi les paiements perdus avant de libérer des créneaux
+    private reconciler: PaymentReconciler | null;
+
     constructor(
         professionalRepository: ProfessionalRepository,
         offerRepository: OfferRepository,
         availabilityRepository: AvailabilityRepository,
         unavailabilityRepository: UnavailabilityRepository,
-        appointmentRepository: AppointmentRepository
+        appointmentRepository: AppointmentRepository,
+        reconciler?: PaymentReconciler
     ) {
+        this.reconciler = reconciler ?? null;
         this.professionalRepository = professionalRepository;
         this.offerRepository = offerRepository;
         this.availabilityRepository = availabilityRepository;
@@ -107,6 +113,10 @@ export class SlotService {
         const dayStart = localMidnightToUtc(dateText);
         const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
         // Les réservations non payées dont le délai est passé ne bloquent plus leur créneau
+        // (après avoir vérifié auprès de Papi qu'aucune n'a été payée sans que la notification arrive)
+        if (this.reconciler !== null) {
+            await this.reconciler.reconcileExpired(professionalId);
+        }
         await this.appointmentRepository.cancelExpiredUnpaid(
             new Date(),
             new Date(Date.now() - UNPAID_HOLD_MINUTES * 60 * 1000),

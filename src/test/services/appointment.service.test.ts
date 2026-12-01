@@ -544,3 +544,40 @@ describe("AppointmentService.markOutcome : terminé / client absent", () => {
         await expect(appointmentService.markOutcome(PRO_ID, 10, "COMPLETED")).rejects.toBeInstanceOf(ConflictError);
     });
 });
+
+describe("rattrapage des paiements perdus avant de libérer", () => {
+    function withReconciler() {
+        const reconciler = { reconcileExpired: jest.fn().mockResolvedValue(undefined) };
+        const service = new AppointmentService(
+            fakeAppointmentRepository as unknown as AppointmentRepository,
+            fakeProfessionalRepository as unknown as ProfessionalRepository,
+            fakeOfferRepository as unknown as OfferRepository,
+            fakeAvailabilityRepository as unknown as AvailabilityRepository,
+            fakeUnavailabilityRepository as unknown as UnavailabilityRepository,
+            fakeTransactionRunner,
+            undefined,
+            reconciler
+        );
+        return { service, reconciler };
+    }
+
+    it("create vérifie les paiements du professionnel AVANT d'ouvrir la transaction", async () => {
+        const { service, reconciler } = withReconciler();
+        await service.create(CLIENT_ID, bookingInput("2026-11-09T09:00:00+03:00"));
+        expect(reconciler.reconcileExpired).toHaveBeenCalledWith(5);
+        const order = (m: jest.Mock) => m.mock.invocationCallOrder[0];
+        expect(order(reconciler.reconcileExpired)).toBeLessThan(order(fakeTransactionRunner.run as jest.Mock));
+    });
+
+    it("la libération directe (tâche planifiée) vérifie d'abord tous les paiements", async () => {
+        const { service, reconciler } = withReconciler();
+        await service.releaseExpiredUnpaid();
+        expect(reconciler.reconcileExpired).toHaveBeenCalledWith(undefined);
+    });
+
+    it("dans une transaction, on ne contacte pas Papi", async () => {
+        const { service, reconciler } = withReconciler();
+        await service.releaseExpiredUnpaid(5, fakeTransaction as never);
+        expect(reconciler.reconcileExpired).not.toHaveBeenCalled();
+    });
+});

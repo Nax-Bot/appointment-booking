@@ -8,6 +8,7 @@ import { toLocalMoment, timeColumnToMinutes, dateColumnToText } from "@/lib/shar
 import { Role } from "@/lib/server/auth/auth";
 import { TimeBlock, mergeTimeBlocks, isOnSlotGrid, SLOT_STEP_MINUTES } from "@/lib/server/booking/slot-grid";
 import { UNPAID_HOLD_MINUTES, UNPAID_CANCEL_REASON } from "@/lib/server/payments/payment-rules";
+import type { PaymentReconciler } from "@/lib/server/payments/payment-reconciler";
 import type { AppointmentNotifier } from "@/services/appointment-notifier.service";
 import type { TransactionRunner, DbClient } from "@/lib/server/db/transaction-runner";
 
@@ -101,6 +102,8 @@ type ScheduleCheck = "OK" | "OUTSIDE_HOURS" | "OFF_GRID";
 export class AppointmentService {
     // Facultatif : sans lui, aucun email n'est envoyé (c'est le cas dans les tests)
     private notifier: AppointmentNotifier | null;
+    // Facultatif : vérifie auprès de Papi les paiements perdus avant de libérer des créneaux
+    private reconciler: PaymentReconciler | null;
     private appointmentRepository: AppointmentRepository;
     private professionalRepository: ProfessionalRepository;
     private offerRepository: OfferRepository;
@@ -115,9 +118,11 @@ export class AppointmentService {
         availabilityRepository: AvailabilityRepository,
         unavailabilityRepository: UnavailabilityRepository,
         transactionRunner: TransactionRunner,
-        notifier?: AppointmentNotifier
+        notifier?: AppointmentNotifier,
+        reconciler?: PaymentReconciler
     ) {
         this.notifier = notifier ?? null;
+        this.reconciler = reconciler ?? null;
         this.appointmentRepository = appointmentRepository;
         this.professionalRepository = professionalRepository;
         this.offerRepository = offerRepository;
@@ -193,6 +198,12 @@ export class AppointmentService {
         // Le contrôle et l'insertion sont dans UNE transaction, avec un verrou sur le professionnel :
         // si deux clients réservent le même créneau en même temps, le second attend le premier,
         // puis voit son rendez-vous et reçoit "déjà réservé".
+        // Avant la transaction (pas dedans : on ne contacte pas Papi pendant qu'un verrou est tenu) :
+        // on rattrape les paiements dont la notification a été perdue, pour ne pas libérer le créneau d'un client qui a payé
+        if (this.reconciler !== null) {
+            await this.reconciler.reconcileExpired(input.professionalId);
+        }
+
         const row = await this.transactionRunner.run(async (db) => {
             // Le verrou doit être la PREMIÈRE requête de la transaction
             const isLocked = await this.professionalRepository.lockById(input.professionalId, db);
@@ -227,6 +238,11 @@ export class AppointmentService {
     // Libère les réservations non payées dont le délai est passé (pour un professionnel, ou pour tous).
     // Renvoie le nombre de rendez-vous libérés.
     async releaseExpiredUnpaid(professionalId?: number, db?: DbClient): Promise<number> {
+        // Appel direct (tâche planifiée) : même précaution que pour une réservation
+        if (db === undefined && this.reconciler !== null) {
+            await this.reconciler.reconcileExpired(professionalId);
+        }
+
         const now = new Date();
         const createdBefore = new Date(now.getTime() - UNPAID_HOLD_MINUTES * 60 * 1000);
         return this.appointmentRepository.cancelExpiredUnpaid(now, createdBefore, UNPAID_CANCEL_REASON, professionalId, db);

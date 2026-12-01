@@ -327,3 +327,22 @@ describe("SlotService.getSlots : erreurs et conversion du jour local", () => {
         expect(fakeAppointmentRepository.findOverlapping).toHaveBeenCalledWith(PROFESSIONAL_ID, dayStart, dayEnd);
     });
 });
+
+describe("rattrapage des paiements perdus avant le calcul des créneaux", () => {
+    it("vérifie les paiements du professionnel avant de libérer les créneaux", async () => {
+        const reconciler = { reconcileExpired: jest.fn().mockResolvedValue(undefined) };
+        const service = new SlotService(
+            fakeProfessionalRepository as unknown as ProfessionalRepository,
+            fakeOfferRepository as unknown as OfferRepository,
+            fakeAvailabilityRepository as unknown as AvailabilityRepository,
+            fakeUnavailabilityRepository as unknown as UnavailabilityRepository,
+            fakeAppointmentRepository as unknown as AppointmentRepository,
+            reconciler
+        );
+        await service.getSlots(PROFESSIONAL_ID, SERVICE_ID, "2026-11-09");
+        expect(reconciler.reconcileExpired).toHaveBeenCalledWith(PROFESSIONAL_ID);
+        // et la vérification se fait AVANT la libération des créneaux
+        const order = (m: jest.Mock) => m.mock.invocationCallOrder[0];
+        expect(order(reconciler.reconcileExpired)).toBeLessThan(order(fakeAppointmentRepository.cancelExpiredUnpaid));
+    });
+});

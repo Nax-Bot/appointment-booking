@@ -176,3 +176,77 @@ describe("emails après paiement", () => {
         expect(notifier.notifyConfirmed).not.toHaveBeenCalled();
     });
 });
+
+describe("rattrapage d'une notification perdue", () => {
+    const paidStatus = { linkStatus: "PAID" as const, papiPaymentReference: "uuid-9", fee: 1140, paymentMethod: "MVOLA" };
+    const row = () => ({ id: 1, appointmentId: 10, reference: "rdv-10-1", paymentAccountId: 2 });
+
+    beforeEach(() => {
+        payments.findExpiredPending = jest.fn().mockResolvedValue([]);
+        accounts.findActiveByProfessional.mockResolvedValue(account());
+    });
+
+    it("syncPayment : Papi dit PAID, le paiement et le rendez-vous sont confirmés", async () => {
+        payments.findLatestByAppointment.mockResolvedValue(payment());
+        gateway.statuses["rdv-10-1"] = paidStatus;
+        const r = await service.syncPayment(7, "CLIENT", 10);
+        expect(payments.markPaidIfPending).toHaveBeenCalledWith(1, expect.objectContaining({ externalReference: "uuid-9", feeAmount: 1140, paymentMethod: "MOBILE_MONEY" }), db);
+        expect(appointments.confirmIfPending).toHaveBeenCalledWith(10, db);
+        expect(r.linkStatus).toBe("PAID");
+    });
+    it("syncPayment : lien encore actif, rien ne change", async () => {
+        payments.findLatestByAppointment.mockResolvedValue(payment());
+        const r = await service.syncPayment(7, "CLIENT", 10);
+        expect(payments.markPaidIfPending).not.toHaveBeenCalled();
+        expect(r.linkStatus).toBe("ACTIVE");
+    });
+    it("syncPayment : lien expiré, le paiement passe à FAILED", async () => {
+        payments.findLatestByAppointment.mockResolvedValue(payment());
+        gateway.statuses["rdv-10-1"] = { linkStatus: "EXPIRED", papiPaymentReference: null, fee: null, paymentMethod: null };
+        await service.syncPayment(7, "CLIENT", 10);
+        expect(payments.markFailedIfPending).toHaveBeenCalledWith(1);
+    });
+    it("syncPayment : sans paiement en ligne, rien à vérifier", async () => {
+        const r = await service.syncPayment(7, "CLIENT", 10);
+        expect(gateway.statusCalls.length).toBe(0);
+        expect(r.paymentStatus).toBeNull();
+    });
+    it("syncPayment : refuse le rendez-vous d'un autre utilisateur", async () => {
+        await expect(service.syncPayment(99, "CLIENT", 10)).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.syncPayment(99, "PROFESSIONAL", 10)).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.syncPayment(5, "PROFESSIONAL", 10)).resolves.toBeDefined();
+    });
+    it("startPayment : un lien déjà payé chez Papi n'en crée pas un second", async () => {
+        payments.findLatestByAppointment.mockResolvedValue(payment());
+        gateway.statuses["rdv-10-1"] = paidStatus;
+        // après le rattrapage, le rendez-vous est confirmé
+        appointments.findById
+            .mockResolvedValueOnce(appointment())
+            .mockResolvedValueOnce(appointment({ status: "CONFIRMED" }));
+        await expect(service.startPayment(7, 10)).rejects.toThrow("déjà confirmé");
+        expect(gateway.calls.length).toBe(0);
+    });
+    it("startPayment : une panne de Papi pendant la vérification ne bloque pas le paiement", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+        payments.findLatestByAppointment.mockResolvedValue(payment({ expiresAt: new Date(Date.now() - 1000) }));
+        gateway.getPaymentLinkStatus = jest.fn().mockRejectedValue(new Error("réseau"));
+        const r = await service.startPayment(7, 10);
+        expect(r.paymentUrl).toContain("fake-pay.local");
+    });
+    it("reconcileExpired : vérifie les paiements expirés et confirme ceux qui sont payés", async () => {
+        payments.findExpiredPending.mockResolvedValue([row()]);
+        gateway.statuses["rdv-10-1"] = paidStatus;
+        payments.findByReference.mockResolvedValue(payment());
+        await service.reconcileExpired(5);
+        expect(payments.findExpiredPending).toHaveBeenCalledWith(expect.any(Date), 20, 5);
+        expect(appointments.confirmIfPending).toHaveBeenCalledWith(10, db);
+    });
+    it("reconcileExpired ne lève jamais d'erreur", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+        payments.findExpiredPending.mockRejectedValue(new Error("base en panne"));
+        await expect(service.reconcileExpired()).resolves.toBeUndefined();
+        payments.findExpiredPending.mockResolvedValue([row()]);
+        gateway.getPaymentLinkStatus = jest.fn().mockRejectedValue(new Error("réseau"));
+        await expect(service.reconcileExpired()).resolves.toBeUndefined();
+    });
+});

@@ -4,6 +4,8 @@ import {
     GatewayCredentials,
     PaymentGateway,
     PaymentLink,
+    PaymentLinkStatus,
+    LinkStatus,
 } from "./payment-gateway";
 
 const PAPI_PAYMENT_LINKS_URL = "https://app.papi.mg/engine/api/payment-links";
@@ -67,6 +69,52 @@ export class PapiGateway implements PaymentGateway {
             paymentUrl: data.paymentLink,
             notificationToken: data.notificationToken,
             expiresAt: new Date(data.linkExpirationDateTime),
+        };
+    }
+
+    // Relit un lien : GET /engine/api/payment-links/{notre référence}
+    async getPaymentLinkStatus(credentials: GatewayCredentials, reference: string): Promise<PaymentLinkStatus> {
+        let response: Response;
+        try {
+            response = await fetch(PAPI_PAYMENT_LINKS_URL + "/" + encodeURIComponent(reference), {
+                method: "GET",
+                headers: { Token: credentials.apiKey },
+                signal: AbortSignal.timeout(15000),
+            });
+        } catch (error) {
+            throw new ServiceUnavailableError("Le service de paiement ne répond pas");
+        }
+
+        if (response.status === 404) {
+            return { linkStatus: "NOT_FOUND", papiPaymentReference: null, fee: null, paymentMethod: null };
+        }
+
+        const text = await response.text();
+        if (response.ok === false) {
+            console.error("Papi a refusé la relecture du lien", response.status, text);
+            throw new ServiceUnavailableError("Le service de paiement est indisponible");
+        }
+
+        let data: any = null;
+        try {
+            data = JSON.parse(text)?.data ?? null;
+        } catch (error) {
+            data = null;
+        }
+        if (data === null || typeof data.linkStatus !== "string") {
+            console.error("Réponse Papi inattendue à la relecture", text);
+            throw new ServiceUnavailableError("Réponse inattendue du service de paiement");
+        }
+
+        const known: LinkStatus[] = ["PAID", "ACTIVE", "EXPIRED", "DISABLED"];
+        const upper = data.linkStatus.toUpperCase();
+        const linkStatus: LinkStatus = (known as string[]).includes(upper) ? (upper as LinkStatus) : "UNKNOWN";
+
+        return {
+            linkStatus: linkStatus,
+            papiPaymentReference: typeof data.papiPaymentReference === "string" ? data.papiPaymentReference : null,
+            fee: typeof data.fee === "number" ? data.fee : null,
+            paymentMethod: typeof data.paymentMethod === "string" ? data.paymentMethod : null,
         };
     }
 }

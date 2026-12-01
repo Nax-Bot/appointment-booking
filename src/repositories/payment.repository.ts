@@ -72,4 +72,26 @@ export class PaymentRepository {
         });
         return result.count;
     }
+
+    // Les paiements en ligne restés PENDING dont le lien est expiré, pour un rendez-vous encore PENDING.
+    // Ce sont ceux dont la notification a peut-être été manquée.
+    async findExpiredPending(now: Date, take: number, professionalId?: number, db?: Prisma.TransactionClient) {
+        const client: Prisma.TransactionClient = db ?? prisma;
+        return client.payment.findMany({
+            where: {
+                provider: "PAPI",
+                paymentStatus: "PENDING",
+                expiresAt: { lt: now },
+                reference: { not: null },
+                paymentAccountId: { not: null },
+                appointment: {
+                    status: "PENDING",
+                    ...(professionalId !== undefined ? { professionalId: professionalId } : {}),
+                },
+            },
+            orderBy: { id: "asc" },
+            take: take,
+            select: { id: true, appointmentId: true, reference: true, paymentAccountId: true },
+        });
+    }
 }

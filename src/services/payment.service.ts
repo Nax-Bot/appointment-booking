@@ -3,7 +3,9 @@ import type { PaymentRepository } from "@/repositories/payment.repository";
 import type { AppointmentRepository } from "@/repositories/appointment.repository";
 import type { TransactionRunner } from "@/lib/server/db/transaction-runner";
 import type { AppointmentNotifier } from "@/services/appointment-notifier.service";
-import type { PaymentGateway } from "@/lib/server/payments/payment-gateway";
+import type { PaymentGateway, LinkStatus } from "@/lib/server/payments/payment-gateway";
+import type { PaymentReconciler } from "@/lib/server/payments/payment-reconciler";
+import type { Role } from "@/lib/server/auth/auth";
 import { verifyPapiSignature } from "@/lib/server/payments/papi-signature";
 import { encryptSecret, decryptSecret } from "@/lib/server/auth/secret-box";
 import { PAYMENT_LINK_HOURS } from "@/lib/server/payments/payment-rules";
@@ -35,7 +37,17 @@ export interface StartPaymentResult {
 // Le résultat d'une notification, pour que la route réponde correctement à Papi
 export type NotificationResult = "PAID" | "FAILED" | "IGNORED" | "ALREADY_DONE";
 
-export class PaymentService {
+// Ce que renvoie la vérification d'un paiement auprès de Papi
+export interface SyncPaymentResult {
+    appointmentStatus: string;
+    paymentStatus: string | null; // null : aucun paiement en ligne n'a été lancé
+    linkStatus: LinkStatus | null; // l'état du lien chez Papi (null : pas de vérification faite)
+}
+
+// Combien de paiements au plus on vérifie en une fois (évite de ralentir une réservation)
+const MAX_RECONCILE_PER_RUN = 20;
+
+export class PaymentService implements PaymentReconciler {
     constructor(
         private paymentAccountRepository: PaymentAccountRepository,
         private paymentRepository: PaymentRepository,
@@ -54,7 +66,6 @@ export class PaymentService {
      * @param { number } professionalId l'ID du professionnel
      * @param { SetupPaymentAccountInput } input les données envoyer  
      * @returns 
-     * 
      */
     async setupAccount(professionalId: number, input: SetupPaymentAccountInput) {
         const apiKeyEnc = encryptSecret(input.apiKey);
@@ -94,9 +105,21 @@ export class PaymentService {
      * @returns 
      */
     async startPayment(clientId: number, appointmentId: number): Promise<StartPaymentResult> {
-        const appointment = await this.appointmentRepository.findById(appointmentId);
-        if (!appointment || appointment.clientId !== clientId) {
+        const firstRead = await this.appointmentRepository.findById(appointmentId);
+        if (!firstRead || firstRead.clientId !== clientId) {
             throw new NotFoundError("Rendez-vous introuvable");
+        }
+
+        // Avant de créer un lien, on vérifie auprès de Papi si un lien précédent n'a pas DÉJÀ été payé
+        // (notification perdue) : sinon le client paierait deux fois.
+        await this.refreshLatestPayment(appointmentId);
+
+        const appointment = await this.appointmentRepository.findById(appointmentId);
+        if (!appointment) {
+            throw new NotFoundError("Rendez-vous introuvable");
+        }
+        if (appointment.status === "CONFIRMED") {
+            throw new ConflictError("Ce rendez-vous est déjà confirmé (payé)");
         }
         if (appointment.status !== "PENDING") {
             throw new ConflictError("Ce rendez-vous n'est pas en attente de paiement");
@@ -150,15 +173,106 @@ export class PaymentService {
         return { paymentUrl: link.paymentUrl, expiresAt: link.expiresAt.toISOString(), amount: amount };
     }
 
-    /**
-     * Papi nous notifie. LA SEULE chose qui confirme un paiement.
-     * Ordre des vérifications : 
-     * signature -> paiement connu -> même boutique -> même jeton -> même montant.
-     * @param accountId 
-     * @param rawBody 
-     * @param signatureHeader 
-     * @returns 
-     */
+    // Le client (ou le professionnel) demande : "mon paiement est-il passé ?"
+    // On interroge Papi directement, ce qui rattrape une notification perdue.
+    async syncPayment(userId: number, role: Role, appointmentId: number): Promise<SyncPaymentResult> {
+        const appointment = await this.appointmentRepository.findById(appointmentId);
+        const isParticipant = appointment
+            ? (role === "CLIENT" && appointment.clientId === userId) || (role === "PROFESSIONAL" && appointment.professionalId === userId)
+            : false;
+        if (!appointment || isParticipant === false) {
+            throw new NotFoundError("Rendez-vous introuvable");
+        }
+
+        const latest = await this.paymentRepository.findLatestByAppointment(appointmentId);
+        let linkStatus: LinkStatus | null = null;
+        if (latest && latest.paymentStatus === "PENDING" && latest.reference !== null && latest.paymentAccountId !== null) {
+            linkStatus = await this.reconcileOne({
+                id: latest.id,
+                appointmentId: appointmentId,
+                reference: latest.reference,
+                paymentAccountId: latest.paymentAccountId,
+            });
+        }
+
+        // On relit l'état APRÈS la vérification
+        const appointmentNow = await this.appointmentRepository.findById(appointmentId);
+        const paymentNow = latest ? await this.paymentRepository.findLatestByAppointment(appointmentId) : null;
+        return {
+            appointmentStatus: appointmentNow ? appointmentNow.status : appointment.status,
+            paymentStatus: paymentNow ? paymentNow.paymentStatus : null,
+            linkStatus: linkStatus,
+        };
+    }
+
+    // Vérifie auprès de Papi les liens expirés dont la notification n'est jamais arrivée.
+    // Appelée avant de libérer des créneaux : un client qui a payé ne doit jamais voir son rendez-vous annulé.
+    // Ne lève jamais d'erreur (une panne de Papi ne doit pas empêcher de réserver).
+    async reconcileExpired(professionalId?: number): Promise<void> {
+        try {
+            const pending = await this.paymentRepository.findExpiredPending(new Date(), MAX_RECONCILE_PER_RUN, professionalId);
+            for (const payment of pending) {
+                if (payment.reference === null || payment.paymentAccountId === null) continue;
+                try {
+                    await this.reconcileOne({
+                        id: payment.id,
+                        appointmentId: payment.appointmentId,
+                        reference: payment.reference,
+                        paymentAccountId: payment.paymentAccountId,
+                    });
+                } catch (error) {
+                    console.error("[papi] vérification impossible pour le paiement", payment.id, error);
+                }
+            }
+        } catch (error) {
+            console.error("[papi] vérification des paiements expirés impossible", error);
+        }
+    }
+
+    // Vérifie le dernier paiement en attente d'un rendez-vous. Une erreur est seulement affichée.
+    private async refreshLatestPayment(appointmentId: number): Promise<void> {
+        const latest = await this.paymentRepository.findLatestByAppointment(appointmentId);
+        if (!latest || latest.paymentStatus !== "PENDING" || latest.reference === null || latest.paymentAccountId === null) {
+            return;
+        }
+        try {
+            await this.reconcileOne({
+                id: latest.id,
+                appointmentId: appointmentId,
+                reference: latest.reference,
+                paymentAccountId: latest.paymentAccountId,
+            });
+        } catch (error) {
+            console.error("[papi] vérification impossible pour le paiement", latest.id, error);
+        }
+    }
+
+    // Demande à Papi l'état du lien, puis agit :
+    // - payé : même traitement qu'une notification de succès (paiement PAID, rendez-vous CONFIRMED, emails)
+    // - expiré ou désactivé : le paiement passe à FAILED (un nouveau lien pourra être créé)
+    // - encore actif ou inconnu : on ne touche à rien
+    private async reconcileOne(payment: { id: number; appointmentId: number; reference: string; paymentAccountId: number }): Promise<LinkStatus> {
+        const account = await this.paymentAccountRepository.findById(payment.paymentAccountId);
+        if (!account) {
+            return "UNKNOWN";
+        }
+
+        const status = await this.gateway.getPaymentLinkStatus({ apiKey: decryptSecret(account.apiKeyEnc) }, payment.reference);
+
+        if (status.linkStatus === "PAID") {
+            await this.confirm(payment.id, payment.appointmentId, {
+                paymentReference: status.papiPaymentReference,
+                fee: status.fee,
+                paymentMethod: status.paymentMethod,
+            });
+        } else if (status.linkStatus === "EXPIRED" || status.linkStatus === "DISABLED") {
+            await this.paymentRepository.markFailedIfPending(payment.id);
+        }
+        return status.linkStatus;
+    }
+
+    // Papi nous notifie. LA SEULE chose qui confirme un paiement.
+    // Ordre des vérifications : signature -> paiement connu -> même boutique -> même jeton -> même montant.
     async handleNotification(accountId: number, rawBody: string, signatureHeader: string | null): Promise<NotificationResult> {
         const account = await this.paymentAccountRepository.findById(accountId);
         if (!account) {
@@ -209,14 +323,8 @@ export class PaymentService {
         return "IGNORED"; // PENDING : on attend la suite
     }
 
-    /**
-     * Paiement réussi : le paiement passe à PAID et le rendez-vous à CONFIRMED, ensemble ou pas du tout.
-     * Une notification rejouée ne fait rien (le paiement n'est plus PENDING).
-     * @param paymentId 
-     * @param appointmentId 
-     * @param body 
-     * @returns 
-     */
+    // Paiement réussi : le paiement passe à PAID et le rendez-vous à CONFIRMED, ensemble ou pas du tout.
+    // Une notification rejouée ne fait rien (le paiement n'est plus PENDING).
     private async confirm(paymentId: number, appointmentId: number, body: any): Promise<NotificationResult> {
         let appointmentConfirmed = false;
 
@@ -253,11 +361,7 @@ export class PaymentService {
     }
 }
 
-/**
- * MVola, Airtel Money et Orange Money sont du mobile money ; BRED est une carte
- * @param method 
- * @returns 
- */
+// MVola, Airtel Money et Orange Money sont du mobile money ; BRED est une carte
 function mapPaymentMethod(method: unknown): "CARD" | "MOBILE_MONEY" | null {
     if (method === "BRED") return "CARD";
     if (method === "MVOLA" || method === "AIRTEL_MONEY" || method === "ORANGE_MONEY") return "MOBILE_MONEY";
