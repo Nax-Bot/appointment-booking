@@ -218,7 +218,7 @@ export class AppointmentRepository {
         cancellationReason: true,
         guestName: true,
         service: { select: { name: true } },
-        client: { select: { user: { select: { firstName: true, lastName: true, email: true } } } },
+        client: { select: { user: { select: { firstName: true, lastName: true, email: true, phoneNumber: true, phoneVerifiedAt: true } } } },
         professional: { select: { user: { select: { firstName: true, lastName: true, email: true } } } },
       },
     });

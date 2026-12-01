@@ -8,6 +8,8 @@ export interface AuthUser {
   firstName: string;
   email: string;
   phoneNumber: string | null;
+  // false tant que le numéro n'a pas été vérifié par SMS (voir /api/users/me/phone/...)
+  phoneVerified: boolean;
   role: Role;
 }
 
@@ -18,7 +20,8 @@ export interface RegisterInput {
   firstName: string;
   email: string;
   password: string;
-  phoneNumber?: string;
+  // Obligatoire : numéro mobile malgache (ex. "034 12 345 67" ou "+261341234567")
+  phoneNumber: string;
 }
 
 // Ce que renvoie l'inscription (POST /api/auth/register) :

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/validations/phone.validation";
 
 // Règle du mot de passe à l'inscription
 const PASSWORD_MIN_LENGTH = 8;
@@ -60,11 +61,8 @@ export const registerSchema = z.object({
         .email("L'email n'est pas valide"),
     // Règle du mot de passe : voir passwordSchema
     password: passwordSchema,
-    phoneNumber: z
-        .string()
-        .trim()
-        .max(30, "Le numéro de téléphone est trop long")
-        .optional(),
+    // Obligatoire : rangé sous la forme +261XXXXXXXXX, vérifié ensuite par SMS
+    phoneNumber: phoneSchema,
 });
 
 // Données attendues pour se connecter

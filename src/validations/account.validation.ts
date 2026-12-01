@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/validations/phone.validation";
 import { passwordSchema } from "@/validations/auth.validation";
 
 const emailSchema = z.string().trim().toLowerCase().min(1, "L'email est obligatoire").max(255, "L'email est trop long");
@@ -39,7 +40,8 @@ export const updateProfileSchema = z
     .object({
         firstName: z.string().trim().min(1, "Le prénom ne peut pas être vide").max(100, "Le prénom est trop long (100 caractères maximum)").optional(),
         lastName: z.string().trim().min(1, "Le nom ne peut pas être vide").max(100, "Le nom est trop long (100 caractères maximum)").optional(),
-        phoneNumber: z.string().trim().min(1, "Le numéro ne peut pas être vide (envoyez null pour l'effacer)").max(30, "Le numéro de téléphone est trop long").nullable().optional(),
+        // Le téléphone est obligatoire : on peut le changer, pas l'effacer. Un nouveau numéro doit être revérifié.
+        phoneNumber: phoneSchema.optional(),
         birthDate: z
             .string()
             .regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, "La date doit être au format AAAA-MM-JJ")

@@ -24,8 +24,11 @@ describe("validations du compte", () => {
         expect(updateProfileSchema.safeParse({ birthDate: "1995-04-12" }).success).toBe(true);
         expect(updateProfileSchema.safeParse({ birthDate: null }).success).toBe(true);
     });
-    it("le téléphone peut être effacé avec null mais pas vide", () => {
-        expect(updateProfileSchema.safeParse({ phoneNumber: null }).success).toBe(true);
+    it("le téléphone est obligatoire : ni null, ni vide, ni invalide", () => {
+        expect(updateProfileSchema.safeParse({ phoneNumber: null }).success).toBe(false);
         expect(updateProfileSchema.safeParse({ phoneNumber: "  " }).success).toBe(false);
+        expect(updateProfileSchema.safeParse({ phoneNumber: "0191234567" }).success).toBe(false);
+        const ok = updateProfileSchema.safeParse({ phoneNumber: "034 12 345 67" });
+        expect(ok.success && ok.data.phoneNumber).toBe("+261341234567");
     });
 });

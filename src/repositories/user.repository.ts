@@ -25,6 +25,7 @@ export interface UpdateUserProfileData {
     lastName?: string;
     nameChangedAt?: Date;
     phoneNumber?: string | null;
+    phoneVerifiedAt?: Date | null;
     client?: { birthDate?: Date | null; address?: string | null };
 }
 
@@ -116,6 +117,20 @@ export class UserRepository {
         });
     }
 
+    // Marque le numéro comme vérifié, SEULEMENT s'il est toujours le même (renvoie 1 si fait, 0 sinon)
+    async markPhoneVerified(userId: number, phoneNumber: string, verifiedAt: Date, db?: Prisma.TransactionClient) {
+        let client: Prisma.TransactionClient = prisma;
+        if (db) {
+            client = db;
+        }
+
+        const result = await client.user.updateMany({
+            where: { userId: userId, phoneNumber: phoneNumber, phoneVerifiedAt: null },
+            data: { phoneVerifiedAt: verifiedAt },
+        });
+        return result.count;
+    }
+
     // Change le mot de passe ET supprime le code de réinitialisation, en une seule opération
     async resetPassword(userId: number, passwordHash: string, db?: Prisma.TransactionClient) {
         let client: Prisma.TransactionClient = prisma;
@@ -154,6 +169,7 @@ export class UserRepository {
                 lastName: data.lastName,
                 nameChangedAt: data.nameChangedAt,
                 phoneNumber: data.phoneNumber,
+                phoneVerifiedAt: data.phoneVerifiedAt,
                 client: data.client ? { update: data.client } : undefined,
             },
             include: { client: true, professional: true },

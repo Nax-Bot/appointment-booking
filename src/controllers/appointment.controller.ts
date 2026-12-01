@@ -2,6 +2,7 @@ import { BaseController } from "@/controllers/base.controller";
 import { timingSafeEqual } from "crypto";
 import { NotFoundError, UnauthorizedError } from "@/lib/server/http/errors";
 import { AppointmentService } from "@/services/appointment.service";
+import { PhoneVerificationService } from "@/services/phone-verification.service";
 import {
     createAppointmentSchema,
     createManualAppointmentSchema,
@@ -13,15 +14,20 @@ import {
 export class AppointmentController extends BaseController {
     private appointmentService: AppointmentService;
 
-    constructor(appointmentService: AppointmentService) {
+    private phoneVerificationService: PhoneVerificationService;
+
+    constructor(appointmentService: AppointmentService, phoneVerificationService: PhoneVerificationService) {
         super();
         this.appointmentService = appointmentService;
+        this.phoneVerificationService = phoneVerificationService;
     }
 
     // POST /api/appointments : un client réserve un rendez-vous
     async create(req: Request) {
         try {
             const session = await this.requireSession("CLIENT");
+            // Pour réserver, le client doit avoir vérifié son numéro par SMS
+            await this.phoneVerificationService.assertVerified(session.userId);
             const data = await this.readAndValidateBody(req, createAppointmentSchema);
             const appointment = await this.appointmentService.create(session.userId, data);
             return this.created(appointment);

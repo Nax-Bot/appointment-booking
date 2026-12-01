@@ -12,7 +12,7 @@ function row(over: Record<string, unknown> = {}) {
         cancellationReason: null,
         guestName: null,
         service: { name: "Coupe" },
-        client: { user: { firstName: "Marie", lastName: "Rakoto", email: "marie@example.com" } },
+        client: { user: { firstName: "Marie", lastName: "Rakoto", email: "marie@example.com", phoneNumber: "+261341234567", phoneVerifiedAt: new Date() } },
         professional: { user: { firstName: "Jean", lastName: "Dupont", email: "jean@example.com" } },
         ...over,
     };
@@ -21,11 +21,13 @@ function row(over: Record<string, unknown> = {}) {
 let repo: { findForNotification: jest.Mock };
 let sender: { sendNotification: jest.Mock };
 let notifier: AppointmentNotifier;
+let sms: { sendMessage: jest.Mock };
 
 beforeEach(() => {
     repo = { findForNotification: jest.fn().mockResolvedValue(row()) };
     sender = { sendNotification: jest.fn().mockResolvedValue(undefined) };
-    notifier = new AppointmentNotifier(repo as any, sender as any);
+    sms = { sendMessage: jest.fn().mockResolvedValue(undefined) };
+    notifier = new AppointmentNotifier(repo as any, sender as any, sms as any);
     jest.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -79,5 +81,30 @@ describe("modèles d'emails de rendez-vous", () => {
     });
     it("indique la raison d'annulation si elle existe", () => {
         expect(buildAppointmentCancelledEmail({ ...info, reason: "Imprévu" }, "CLIENT", "PROFESSIONAL").text).toContain("Raison : Imprévu");
+    });
+
+    it("confirmation : un SMS part au numéro vérifié du client", async () => {
+        await notifier.notifyConfirmed(10);
+        expect(sms.sendMessage).toHaveBeenCalledTimes(1);
+        const [phone, text] = sms.sendMessage.mock.calls[0];
+        expect(phone).toBe("+261341234567");
+        expect(text).toContain("Paiement reçu");
+        expect(text).toContain("Coupe");
+        expect(text).toContain("#10");
+    });
+    it("pas de SMS si le numéro n'est pas vérifié ou absent", async () => {
+        repo.findForNotification.mockResolvedValue(row({ client: { user: { firstName: "M", lastName: "R", email: "m@e.com", phoneNumber: "+261341234567", phoneVerifiedAt: null } } }));
+        await notifier.notifyConfirmed(10);
+        expect(sms.sendMessage).not.toHaveBeenCalled();
+    });
+    it("un SMS qui échoue ne casse rien et les emails sont déjà partis", async () => {
+        sms.sendMessage.mockRejectedValue(new Error("Mapi en panne"));
+        await expect(notifier.notifyConfirmed(10)).resolves.toBeUndefined();
+        expect(sender.sendNotification).toHaveBeenCalledTimes(2);
+    });
+    it("un email qui échoue n'empêche pas le SMS", async () => {
+        sender.sendNotification.mockRejectedValue(new Error("SMTP en panne"));
+        await notifier.notifyConfirmed(10);
+        expect(sms.sendMessage).toHaveBeenCalledTimes(1);
     });
 });

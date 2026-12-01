@@ -39,7 +39,8 @@ export interface RegisterData {
     firstName: string;
     email: string;
     password: string;
-    phoneNumber?: string;
+    // Obligatoire, déjà au format +261XXXXXXXXX (la validation s'en charge)
+    phoneNumber: string;
 }
 
 // Ce que renvoie l'inscription :
@@ -70,6 +71,7 @@ export interface AuthUser {
     firstName: string;
     email: string;
     phoneNumber?: string | null;
+    phoneVerified: boolean;
     role: Role;
 }
 
@@ -80,6 +82,7 @@ interface UserWithProfiles {
     firstName: string;
     email: string;
     phoneNumber: string | null;
+    phoneVerifiedAt?: Date | null;
     client: object | null;
     professional: object | null;
 }
@@ -156,11 +159,8 @@ export class AuthService {
             await this.userRepository.deleteById(existingUser.userId);
         }
 
-        /// ETAPE 4 : METTRE NULL SI L'UTILISATEUR N'A PAS INTRODUIT SON NUMERO DE TELEPHONE
-        let phoneNumber: string | null = null;
-        if (data.phoneNumber) {
-            phoneNumber = data.phoneNumber;
-        }
+        /// ETAPE 4 : LE NUMERO DE TELEPHONE EST OBLIGATOIRE (il sera vérifié par SMS après l'inscription)
+        const phoneNumber: string = data.phoneNumber;
 
         /// ETAPE 5 : 
         // Selon le réglage : un compte à vérifier avec un code, ou un compte déjà vérifié
@@ -469,6 +469,7 @@ export class AuthService {
             firstName: user.firstName,
             email: user.email,
             phoneNumber: user.phoneNumber,
+            phoneVerified: Boolean(user.phoneVerifiedAt),
             role: this.getRole(user),
         };
     }

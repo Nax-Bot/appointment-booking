@@ -1,22 +1,22 @@
 import { BaseController } from "@/controllers/base.controller";
 import { PaymentService } from "@/services/payment.service";
+import { PhoneVerificationService } from "@/services/phone-verification.service";
 import { setupPaymentAccountSchema } from "@/validations/payment.validation";
 import { jsonOk } from "@/lib/server/http/http";
 
 export class PaymentController extends BaseController {
     private paymentService: PaymentService;
 
-    constructor(paymentService: PaymentService) {
+    private phoneVerificationService: PhoneVerificationService;
+
+    constructor(paymentService: PaymentService, phoneVerificationService: PhoneVerificationService) {
         super();
         this.paymentService = paymentService;
+        this.phoneVerificationService = phoneVerificationService;
     }
 
-    /// PROFIL D'UTILISATEUR PROFESSIONEL ---------------------------------------------------------- 
-    /**
-     * PUT /api/professionals/me/payment-account : enregistrer sa boutique Papi
-     * @param req 
-     * @returns 
-     */
+    /// PROFIL D'UTILISATEUR PROFESSIONEL ----------------------------------------------------------
+    // PUT /api/professionals/me/payment-account : enregistrer sa boutique Papi
     async setupAccount(req: Request) {
         try {
             const session = await this.requireSession("PROFESSIONAL");
@@ -28,10 +28,7 @@ export class PaymentController extends BaseController {
         }
     }
 
-    /**
-     * GET /api/professionals/me/payment-account : ma boutique est-elle configurée ?
-     * @returns 
-     */
+    // GET /api/professionals/me/payment-account : ma boutique est-elle configurée ?
     async getAccountStatus() {
         try {
             const session = await this.requireSession("PROFESSIONAL");
@@ -43,14 +40,11 @@ export class PaymentController extends BaseController {
     }
 
     /// FLUX DE PAIEMENT PAPI POUR L'UTILISATEUR ----------------------------------------------------
-    /**
-     * POST /api/appointments/[id]/pay : le client obtient le lien pour payer
-     * @param idText 
-     * @returns 
-     */
+    // POST /api/appointments/[id]/pay : le client obtient le lien pour payer
     async startPayment(idText: string) {
         try {
             const session = await this.requireSession("CLIENT");
+            await this.phoneVerificationService.assertVerified(session.userId);
             const appointmentId = this.parseId(idText);
             const result = await this.paymentService.startPayment(session.userId, appointmentId);
             return this.ok(result);
@@ -59,12 +53,19 @@ export class PaymentController extends BaseController {
         }
     }
 
-    /**
-     * POST /api/payments/papi/notify/[accountId] : appelée par Papi (route publique, protégée par la signature)
-     * @param req 
-     * @param accountIdText 
-     * @returns 
-     */
+    // POST /api/appointments/[id]/sync-payment : "mon paiement est-il passé ?" (client ou professionnel du rendez-vous)
+    async syncPayment(idText: string) {
+        try {
+            const session = await this.requireSession();
+            const appointmentId = this.parseId(idText);
+            const result = await this.paymentService.syncPayment(session.userId, session.role, appointmentId);
+            return this.ok(result);
+        } catch (error) {
+            return this.handleError(error);
+        }
+    }
+
+    // POST /api/payments/papi/notify/[accountId] : appelée par Papi (route publique, protégée par la signature)
     async notify(req: Request, accountIdText: string) {
         try {
             const accountId = this.parseId(accountIdText);

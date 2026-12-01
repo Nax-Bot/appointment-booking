@@ -21,6 +21,11 @@ import { FakePaymentGateway } from "@/lib/server/payments/fake-gateway";
 import { PaymentGateway } from "@/lib/server/payments/payment-gateway";
 import { PaymentService } from "@/services/payment.service";
 import { PaymentController } from "@/controllers/payment.controller";
+import { PhoneVerificationService } from "@/services/phone-verification.service";
+import { PhoneController } from "@/controllers/phone.controller";
+import { SmsGateway } from "@/lib/server/sms/sms-gateway";
+import { MapiSmsGateway } from "@/lib/server/sms/mapi-sms-gateway";
+import { ConsoleSmsGateway } from "@/lib/server/sms/console-sms-gateway";
 
 import { ConsoleEmailSender, EmailSender } from "@/lib/server/email/email-sender";
 import { SmtpEmailSender } from "@/lib/server/email/smtp-email-sender";
@@ -61,6 +66,20 @@ if (process.env.EMAIL_SENDER === "smtp") {
     emailSender = new ConsoleEmailSender(process.env.NODE_ENV === "production");
 }
 
+// Le service de SMS :
+// - SMS_GATEWAY=mapi dans .env (avec MAPI_API_KEY) : un vrai envoi par Mapi
+// - sinon : un faux qui affiche les SMS et les codes dans la console (développement seulement, refusé en production)
+let smsGateway: SmsGateway;
+if (process.env.SMS_GATEWAY === "mapi") {
+    const mapiApiKey = process.env.MAPI_API_KEY;
+    if (!mapiApiKey) {
+        throw new Error("SMS_GATEWAY=mapi : ajoutez MAPI_API_KEY dans .env");
+    }
+    smsGateway = new MapiSmsGateway(mapiApiKey, process.env.MAPI_BASE_URL || undefined);
+} else {
+    smsGateway = new ConsoleSmsGateway(process.env.NODE_ENV === "production");
+}
+
 // Repositories
 const userRepository = new UserRepository();
 const emailVerificationRepository = new EmailVerificationRepository();
@@ -94,24 +113,8 @@ const professionalService = new ProfessionalService(professionalRepository, serv
 const offerService = new OfferService(offerRepository, professionalRepository, serviceRepository);
 const availabilityService = new AvailabilityService(availabilityRepository, professionalRepository, appointmentRepository);
 const unavailabilityService = new UnavailabilityService(unavailabilityRepository, professionalRepository, appointmentRepository);
-const appointmentNotifier = new AppointmentNotifier(appointmentRepository, emailSender);
-const appointmentService = new AppointmentService(
-    appointmentRepository,
-    professionalRepository,
-    offerRepository,
-    availabilityRepository,
-    unavailabilityRepository,
-    transactionRunner,
-    appointmentNotifier
-);
-const slotService = new SlotService(
-    professionalRepository,
-    offerRepository,
-    availabilityRepository,
-    unavailabilityRepository,
-    appointmentRepository
-);
-
+const appointmentNotifier = new AppointmentNotifier(appointmentRepository, emailSender, smsGateway);
+const phoneVerificationService = new PhoneVerificationService(userRepository, rateLimitService, smsGateway);
 // Paiement en ligne : PAYMENT_GATEWAY=fake dans .env utilise une fausse passerelle (sans Papi)
 let paymentGateway: PaymentGateway = new PapiGateway();
 if (process.env.PAYMENT_GATEWAY === "fake" && process.env.NODE_ENV !== "production") {
@@ -132,6 +135,25 @@ const paymentService = new PaymentService(
     appointmentNotifier
 );
 
+const appointmentService = new AppointmentService(
+    appointmentRepository,
+    professionalRepository,
+    offerRepository,
+    availabilityRepository,
+    unavailabilityRepository,
+    transactionRunner,
+    appointmentNotifier,
+    paymentService
+);
+const slotService = new SlotService(
+    professionalRepository,
+    offerRepository,
+    availabilityRepository,
+    unavailabilityRepository,
+    appointmentRepository,
+    paymentService
+);
+
 // Controllers (les seuls objets exportés)
 export const authController = new AuthController(authService);
 export const serviceController = new ServiceController(serviceService);
@@ -139,7 +161,8 @@ export const professionalController = new ProfessionalController(professionalSer
 export const offerController = new OfferController(offerService);
 export const availabilityController = new AvailabilityController(availabilityService);
 export const unavailabilityController = new UnavailabilityController(unavailabilityService);
-export const appointmentController = new AppointmentController(appointmentService);
+export const appointmentController = new AppointmentController(appointmentService, phoneVerificationService);
 export const slotController = new SlotController(slotService);
-export const paymentController = new PaymentController(paymentService);
+export const paymentController = new PaymentController(paymentService, phoneVerificationService);
+export const phoneController = new PhoneController(phoneVerificationService);
 export const accountController = new AccountController(accountService);

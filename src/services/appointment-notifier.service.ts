@@ -1,5 +1,7 @@
 import type { AppointmentRepository } from "@/repositories/appointment.repository";
 import type { EmailSender } from "@/lib/server/email/email-sender";
+import type { SmsGateway } from "@/lib/server/sms/sms-gateway";
+import { buildPaymentConfirmedSms } from "@/lib/server/sms/sms-templates";
 import {
     buildAppointmentConfirmedEmail,
     buildAppointmentCancelledEmail,
@@ -15,7 +17,8 @@ export type CancelledBy = "CLIENT" | "PROFESSIONAL" | "SYSTEM";
 export class AppointmentNotifier {
     constructor(
         private appointmentRepository: AppointmentRepository,
-        private emailSender: EmailSender
+        private emailSender: EmailSender,
+        private smsGateway?: SmsGateway
     ) {}
 
     async notifyConfirmed(appointmentId: number): Promise<void> {
@@ -27,6 +30,23 @@ export class AppointmentNotifier {
             await this.emailSender.sendNotification(data.professionalEmail, buildAppointmentConfirmedEmail(data.info, "PROFESSIONAL"));
         } catch (error) {
             console.error("[email] confirmation de rendez-vous non envoyée", appointmentId, error);
+        }
+
+        // Le SMS est indépendant de l'email : si l'un échoue, l'autre part quand même
+        await this.sendPaymentSms(appointmentId);
+    }
+
+    // SMS "paiement reçu" au client. Jamais bloquant : une erreur est seulement affichée.
+    // On n'écrit qu'à un numéro vérifié (un numéro non vérifié pourrait être celui de quelqu'un d'autre).
+    private async sendPaymentSms(appointmentId: number): Promise<void> {
+        if (!this.smsGateway) return;
+        try {
+            const data = await this.load(appointmentId);
+            if (data === null || !data.clientPhone || !data.clientPhoneVerified) return;
+
+            await this.smsGateway.sendMessage(data.clientPhone, buildPaymentConfirmedSms(data.info));
+        } catch (error) {
+            console.error("[sms] confirmation de paiement non envoyée", appointmentId, error);
         }
     }
 
@@ -62,6 +82,12 @@ export class AppointmentNotifier {
             clientName: row.client.user.firstName + " " + row.client.user.lastName,
             reason: row.cancellationReason,
         };
-        return { info, clientEmail: row.client.user.email, professionalEmail: row.professional.user.email };
+        return {
+            info,
+            clientEmail: row.client.user.email,
+            clientPhone: row.client.user.phoneNumber,
+            clientPhoneVerified: Boolean(row.client.user.phoneVerifiedAt),
+            professionalEmail: row.professional.user.email,
+        };
     }
 }

@@ -166,9 +166,11 @@ describe("updateProfile", () => {
     });
     it("le téléphone est libre, même pendant le délai du nom", async () => {
         users.findById.mockResolvedValue(user({ nameChangedAt: new Date(Date.now() - DAY) }));
-        await service.updateProfile(7, "CLIENT", { phoneNumber: "0341234567" });
+        await service.updateProfile(7, "CLIENT", { phoneNumber: "+261341234567" });
         const data = users.updateProfile.mock.calls[0][1];
-        expect(data.phoneNumber).toBe("0341234567");
+        expect(data.phoneNumber).toBe("+261341234567");
+        // un nouveau numéro doit être revérifié
+        expect(data.phoneVerifiedAt).toBeNull();
         expect(data.nameChangedAt).toBeUndefined();
     });
     it("renvoyer le même nom ne consomme pas le délai", async () => {

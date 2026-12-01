@@ -97,3 +97,34 @@ export const CHANGE_PASSWORD_RULE: RateLimitRule = {
     windowSeconds: 15 * 60,
     blockSeconds: 15 * 60,
 };
+
+
+// ---------- Vérification du téléphone par SMS (un SMS coûte de l'argent : limites strictes) ----------
+
+// Au plus UN SMS toutes les 60 secondes pour un même utilisateur (le délai d'attente avant "renvoyer le code")
+export const PHONE_OTP_RESEND_RULE: RateLimitRule = {
+    maxFailures: 1,
+    windowSeconds: 60,
+    blockSeconds: 60,
+};
+
+// Au plus 5 SMS par jour et par utilisateur
+export const PHONE_OTP_DAILY_USER_RULE: RateLimitRule = {
+    maxFailures: 5,
+    windowSeconds: 24 * 60 * 60,
+    blockSeconds: 24 * 60 * 60,
+};
+
+// Au plus 5 SMS par jour pour un même numéro, tous comptes confondus (empêche d'inonder le téléphone de quelqu'un)
+export const PHONE_OTP_DAILY_PHONE_RULE: RateLimitRule = {
+    maxFailures: 5,
+    windowSeconds: 24 * 60 * 60,
+    blockSeconds: 24 * 60 * 60,
+};
+
+// 5 mauvais codes en 15 minutes par utilisateur, puis blocage de 15 minutes
+export const PHONE_OTP_VERIFY_RULE: RateLimitRule = {
+    maxFailures: 5,
+    windowSeconds: 15 * 60,
+    blockSeconds: 15 * 60,
+};

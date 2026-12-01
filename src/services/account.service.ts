@@ -30,7 +30,7 @@ export interface ChangePasswordInput {
 export interface UpdateProfileInput {
     firstName?: string;
     lastName?: string;
-    phoneNumber?: string | null;
+    phoneNumber?: string;
     birthDate?: string | null; // AAAA-MM-JJ, clients seulement
     address?: string | null; // clients seulement
 }
@@ -42,6 +42,7 @@ export interface Profile {
     lastName: string;
     email: string;
     phoneNumber: string | null;
+    phoneVerified: boolean;
     role: Role;
     birthDate: string | null; // clients seulement, sinon null
     address: string | null; // clients seulement, sinon null
@@ -198,6 +199,8 @@ export class AccountService {
 
         if (input.phoneNumber !== undefined && input.phoneNumber !== user.phoneNumber) {
             data.phoneNumber = input.phoneNumber;
+            // Un nouveau numéro doit être revérifié par SMS
+            data.phoneVerifiedAt = null;
         }
 
         if (role === "CLIENT" && user.client) {
@@ -266,6 +269,7 @@ export class AccountService {
             lastName: string;
             email: string;
             phoneNumber: string | null;
+            phoneVerifiedAt?: Date | null;
             nameChangedAt: Date | null;
             client: { birthDate: Date | null; address: string | null } | null;
         },
@@ -279,6 +283,7 @@ export class AccountService {
             lastName: user.lastName,
             email: user.email,
             phoneNumber: user.phoneNumber,
+            phoneVerified: Boolean(user.phoneVerifiedAt),
             role: role,
             birthDate: user.client && user.client.birthDate ? user.client.birthDate.toISOString().slice(0, 10) : null,
             address: user.client ? user.client.address : null,

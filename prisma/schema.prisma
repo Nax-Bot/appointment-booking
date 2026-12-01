@@ -45,6 +45,8 @@ model User {
   passwordHash    String    @map("password_hash") @db.VarChar(255)
   phoneNumber     String?   @map("phone_number") @db.VarChar(30)
   emailVerifiedAt DateTime? @map("email_verified_at")
+  // Date de vérification du numéro par SMS (null : pas encore vérifié, ou numéro changé depuis)
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
   // Dernière modification du nom ou du prénom (limitée à une fois tous les 30 jours)
   nameChangedAt   DateTime? @map("name_changed_at")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -258,14 +260,9 @@ model Unavailability {
 // Les compteurs de la limitation de tentatives (connexion, et plus tard d'autres routes)
 // C'EST LA TABLE QUI ENREGISTRE LES TENTATIVES DE CONNEXION ET INCREMENT LES COMPTEURS
 model RateLimit {
-  // Clé de limite [identifiant pour la session d'une tentative]
   limitKey     String    @id @map("limit_key") @db.VarChar(320)
-  // Le comptage
   count        Int       @default(0)
-  // L'heure de mon premier echec
   windowStart  DateTime  @map("window_start")
-
-  // L'heure de blockage 
   blockedUntil DateTime? @map("blocked_until")
 
   @@index([windowStart])

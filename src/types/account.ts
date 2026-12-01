@@ -7,6 +7,7 @@ export interface Profile {
     lastName: string;
     email: string;
     phoneNumber: string | null;
+    phoneVerified: boolean;
     role: Role;
     birthDate: string | null; // « AAAA-MM-JJ », clients seulement
     address: string | null; // clients seulement
@@ -19,7 +20,8 @@ export interface Profile {
 export interface UpdateAccountInput {
     firstName?: string;
     lastName?: string;
-    phoneNumber?: string | null;
+    // Un nouveau numéro doit être revérifié par SMS ; on ne peut pas l'effacer
+    phoneNumber?: string;
     birthDate?: string | null;
     address?: string | null;
 }
