@@ -7,7 +7,11 @@ export class PhoneController extends BaseController {
         super();
     }
 
-    // POST /api/users/me/phone/send-code : envoie un code OTP par SMS au numéro du compte
+    /**
+     * POST /api/users/me/phone/send-code 
+     * Envoie un code OTP par SMS au numéro du compte
+     * @returns 
+     */
     async sendCode() {
         try {
             const session = await this.requireSession();
@@ -17,8 +21,12 @@ export class PhoneController extends BaseController {
             return this.handleError(error);
         }
     }
-
-    // POST /api/users/me/phone/verify-code : { code } vérifie le code reçu
+ 
+    /**
+     * POST /api/users/me/phone/verify-code 
+     * @param { number } req { code } vérifie le code reçu
+     * @returns 
+     */
     async verifyCode(req: Request) {
         try {
             const session = await this.requireSession();

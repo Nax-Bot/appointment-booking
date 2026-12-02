@@ -11,6 +11,7 @@ import Button from "@/components/ui/Button";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import SuccessMessage from "@/components/ui/SuccessMessage";
 import AuthHeading from "@/components/auth/AuthHeading";
+import RegisterStepper from "@/components/auth/RegisterStepper";
 
 // Même délai que le backend : pas de nouveau code avant 60 secondes
 const RESEND_DELAY_SECONDS = 60;
@@ -105,7 +106,7 @@ function VerifyEmailForm() {
 
         try {
             await verifyEmail(email, code);
-            // Succès : le layout (auth) voit l'utilisateur et redirige vers "/"
+            // Succès : le layout (auth) voit l'utilisateur et l'envoie à l'étape 3 (numéro de téléphone)
             return;
         } catch (error) {
             if (error instanceof ApiError) {
@@ -168,6 +169,7 @@ function VerifyEmailForm() {
 
     return (
         <div>
+            <RegisterStepper step={2} />
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-tint text-primary ring-8 ring-tint/50">
                 <MailCheck className="h-7 w-7" />
             </div>

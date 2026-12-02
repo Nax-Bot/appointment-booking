@@ -8,6 +8,7 @@ import { NavLink } from "@/components/layout/Navbar";
 import ClientTopbar from "@/components/layout/ClientTopbar";
 import AppShellSkeleton from "@/components/layout/AppShellSkeleton";
 import PageTransition from "@/components/layout/PageTransition";
+import PhoneVerificationBanner from "@/components/layout/PhoneVerificationBanner";
 
 // Les liens de la barre de navigation du client.
 // Quand on construira une nouvelle page client, on ajoutera une ligne ici.
@@ -45,6 +46,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
         <div data-role="CLIENT" className="flex min-h-screen flex-col">
             <ClientTopbar links={clientLinks} />
             <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-12">
+                <PhoneVerificationBanner />
                 <PageTransition>{children}</PageTransition>
             </main>
         </div>

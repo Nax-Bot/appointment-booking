@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/context/session-context";
 import { ApiError } from "@/lib/client/api-client";
 import { isEmailValid, getPasswordRuleError } from "@/lib/client/validation/form-validation";
+import { getPhoneError } from "@/lib/client/validation/phone-validation";
 import { Role, RegisterInput } from "@/types/api";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -13,6 +14,7 @@ import Select from "@/components/ui/Select";
 import Button from "@/components/ui/Button";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import AuthHeading from "@/components/auth/AuthHeading";
+import RegisterStepper from "@/components/auth/RegisterStepper";
 
 export default function RegisterPage() {
     const { register } = useSession();
@@ -31,6 +33,7 @@ export default function RegisterPage() {
     const [firstNameTouched, setFirstNameTouched] = useState(false);
     const [lastNameTouched, setLastNameTouched] = useState(false);
     const [emailTouched, setEmailTouched] = useState(false);
+    const [phoneTouched, setPhoneTouched] = useState(false);
     const [passwordTouched, setPasswordTouched] = useState(false);
 
     // submitted = la personne a déjà cliqué sur le bouton : on affiche toutes les erreurs
@@ -66,25 +69,35 @@ export default function RegisterPage() {
         return "";
     }
 
+    // Le numéro est obligatoire : il sera confirmé par SMS aux étapes 3 et 4
+    function getPhoneFieldError(): string {
+        return getPhoneError(phoneNumber);
+    }
+
     function getPasswordError(): string {
         return getPasswordRuleError(password);
     }
 
-    // On n'affiche l'erreur qu'après avoir quitté le champ, ou après un clic sur le bouton
+    // L'erreur s'affiche dès qu'on écrit dans le champ, après l'avoir quitté, ou après un clic sur le bouton
+    // (un champ resté vide ne crie « obligatoire » qu'après l'avoir visité)
     let firstNameError = "";
-    if (firstNameTouched || submitted) {
+    if (firstNameTouched || submitted || firstName !== "") {
         firstNameError = getFirstNameError();
     }
     let lastNameError = "";
-    if (lastNameTouched || submitted) {
+    if (lastNameTouched || submitted || lastName !== "") {
         lastNameError = getLastNameError();
     }
     let emailError = "";
-    if (emailTouched || submitted) {
+    if (emailTouched || submitted || email !== "") {
         emailError = getEmailError();
     }
+    let phoneError = "";
+    if (phoneTouched || submitted || phoneNumber !== "") {
+        phoneError = getPhoneFieldError();
+    }
     let passwordError = "";
-    if (passwordTouched || submitted) {
+    if (passwordTouched || submitted || password !== "") {
         passwordError = getPasswordError();
     }
 
@@ -97,6 +110,7 @@ export default function RegisterPage() {
             getFirstNameError() !== "" ||
             getLastNameError() !== "" ||
             getEmailError() !== "" ||
+            getPhoneFieldError() !== "" ||
             getPasswordError() !== "";
         if (hasFormError) {
             // Les erreurs de champ prennent le relais de l'erreur du serveur
@@ -113,16 +127,13 @@ export default function RegisterPage() {
             lastName: lastName,
             email: email,
             password: password,
+            phoneNumber: phoneNumber,
         };
-        // Le téléphone est facultatif : on l'envoie seulement s'il est rempli
-        if (phoneNumber.trim() !== "") {
-            data.phoneNumber = phoneNumber;
-        }
 
         try {
             const result = await register(data);
             if (result.verificationRequired) {
-                // Un code vient d'être envoyé par e-mail : on passe à sa saisie
+                // Étape 2 : un code vient d'être envoyé par e-mail
                 router.push("/verify-email?email=" + encodeURIComponent(result.email));
             }
             // Sinon (compte déjà vérifié) : le layout (auth) voit l'utilisateur et redirige vers "/"
@@ -143,6 +154,7 @@ export default function RegisterPage() {
     return (
         // noValidate : c'est notre code qui valide, pas les bulles du navigateur
         <form onSubmit={handleSubmit} noValidate>
+            <RegisterStepper step={1} />
             <AuthHeading title="Créer votre compte">Quelques informations suffisent pour commencer.</AuthHeading>
 
             <ErrorMessage message={errorMessage} details={errorDetails} isDisplay={isDisplay} />
@@ -188,11 +200,13 @@ export default function RegisterPage() {
             />
 
             <Input
-                label="Téléphone (facultatif)"
+                label="Téléphone"
                 type="tel"
                 placeholder="Ex. 034 12 345 67"
                 value={phoneNumber}
                 onChange={setPhoneNumber}
+                onBlur={() => setPhoneTouched(true)}
+                error={phoneError}
             />
 
             <PasswordInput
@@ -205,7 +219,7 @@ export default function RegisterPage() {
             />
 
             <Button type="submit" loading={submitting}>
-                {submitting ? "Inscription..." : "Créer mon compte"}
+                {submitting ? "Inscription..." : "Continuer"}
             </Button>
 
             <p className="mt-4 text-center text-sm text-ink">

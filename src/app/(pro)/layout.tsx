@@ -11,6 +11,7 @@ import { AppointmentDetail } from "@/types/booking";
 import AppShellSkeleton from "@/components/layout/AppShellSkeleton";
 import ProTopbar from "@/components/layout/ProTopbar";
 import PageTransition from "@/components/layout/PageTransition";
+import PhoneVerificationBanner from "@/components/layout/PhoneVerificationBanner";
 
 // Les sections de la barre de navigation du professionnel.
 // Quand on construira une nouvelle page professionnel, on ajoutera une ligne dans la bonne section.
@@ -100,6 +101,7 @@ export default function ProLayout({ children }: { children: ReactNode }) {
                 <ProTopbar pendingCount={pendingCount} />
                 <main className="min-w-0 flex-1 p-6">
                     <div className="mx-auto max-w-6xl">
+                        <PhoneVerificationBanner />
                         <PageTransition>{children}</PageTransition>
                     </div>
                 </main>

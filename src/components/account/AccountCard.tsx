@@ -1,13 +1,16 @@
 "use client";
 
 import { ReactNode, SubmitEvent, useEffect, useState } from "react";
-import { Briefcase, FileText, KeyRound, Lock, Mail, Pencil, Phone, User, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, Briefcase, FileText, KeyRound, Lock, Mail, Pencil, Phone, User, type LucideIcon } from "lucide-react";
 import { apiPatch, ApiError } from "@/lib/client/api-client";
 import { useSession } from "@/context/session-context";
 import { Professional, UpdateProfileInput } from "@/types/api";
 import { Profile, UpdateAccountInput } from "@/types/account";
 import { NAME_CHANGE_COOLDOWN_DAYS } from "@/lib/client/account-rules";
 import { formatLongDate } from "@/lib/client/format/unavailability-format";
+import { formatLocalPhone } from "@/lib/client/format/phone-format";
+import { getPhoneError, normalizePhone } from "@/lib/client/validation/phone-validation";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";
@@ -96,7 +99,7 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
         }
         setFirstName(user.firstName);
         setLastName(user.lastName);
-        setPhone(user.phoneNumber ?? "");
+        setPhone(formatLocalPhone(user.phoneNumber));
         setSpecialty(professional?.specialty ?? "");
         setDescription(professional?.description ?? "");
         setBirthDate("");
@@ -117,7 +120,8 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
 
     const firstNameError = touched && firstName.trim() === "" ? "Le prénom ne peut pas être vide" : "";
     const lastNameError = touched && lastName.trim() === "" ? "Le nom ne peut pas être vide" : "";
-    const phoneError = touched && phone.length > 30 ? "Le numéro de téléphone est trop long" : "";
+    // Le téléphone est obligatoire (numéro mobile malgache) : l'erreur s'affiche dès qu'on écrit
+    const phoneError = touched || phone !== "" ? getPhoneError(phone) : "";
     const specialtyError = specialty.length > SPECIALTY_MAX ? "La spécialité est trop longue" : "";
     const descriptionError = description.length > DESCRIPTION_MAX ? "La description est trop longue" : "";
 
@@ -135,8 +139,10 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
                 changes.lastName = lastName.trim();
             }
         }
-        if (phone.trim() !== (user.phoneNumber ?? "")) {
-            changes.phoneNumber = phone.trim() === "" ? null : phone.trim();
+        // Le numéro est envoyé s'il est valide et différent de l'actuel (il devra alors être revérifié par SMS)
+        const normalizedPhone = normalizePhone(phone);
+        if (normalizedPhone !== null && normalizedPhone !== user.phoneNumber) {
+            changes.phoneNumber = normalizedPhone;
         }
         if (isClient) {
             if (clearBirthDate) {
@@ -166,7 +172,7 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
         if (
             firstName.trim() === "" ||
             lastName.trim() === "" ||
-            phone.length > 30 ||
+            getPhoneError(phone) !== "" ||
             specialtyError !== "" ||
             descriptionError !== "" ||
             hasChanges === false
@@ -184,6 +190,7 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
                     firstName: profile.firstName,
                     lastName: profile.lastName,
                     phoneNumber: profile.phoneNumber,
+                    phoneVerified: profile.phoneVerified,
                 });
                 setNameLockedUntil(profile.nameChangeAvailableAt);
                 if (isClient) {
@@ -244,7 +251,25 @@ export default function AccountCard({ editOpen, onEditOpenChange, professional =
                     {user.firstName} {user.lastName}
                 </Row>
                 <Row label="Adresse e-mail" icon={Mail} tone="accent">{user.email}</Row>
-                <Row label="Téléphone" icon={Phone} tone="primary">{user.phoneNumber ? user.phoneNumber : <Empty />}</Row>
+                <Row label="Téléphone" icon={Phone} tone="primary">
+                    {user.phoneNumber ? (
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {formatLocalPhone(user.phoneNumber)}
+                            {user.phoneVerified ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-tint px-2 py-0.5 text-xs font-medium text-primary">
+                                    <BadgeCheck className="h-3.5 w-3.5" />
+                                    Vérifié
+                                </span>
+                            ) : (
+                                <Link href="/add-phone" className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-200">
+                                    Non vérifié · Vérifier
+                                </Link>
+                            )}
+                        </span>
+                    ) : (
+                        <Empty />
+                    )}
+                </Row>
 
                 {isPro && (
                     <>

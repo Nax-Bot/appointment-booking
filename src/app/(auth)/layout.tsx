@@ -1,26 +1,40 @@
 "use client";
 
 import { useEffect, ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/context/session-context";
 import AppShellSkeleton from "@/components/layout/AppShellSkeleton";
 import LottieLoader from "@/components/ui/LottieLoader";
 
 // Enveloppe des pages publiques (connexion, inscription).
 // Si quelqu'un est connecté, on l'envoie vers "/".
+// Exception : une personne connectée dont le numéro de téléphone n'est pas encore vérifié reste dans
+// l'inscription (étapes 3 et 4). Quand elle se connecte, on l'y ramène.
 // C'est aussi ce qui fait avancer la page juste après une connexion réussie.
 export default function AuthLayout({ children }: { children: ReactNode }) {
     const { user, loading } = useSession();
     const router = useRouter();
+    const pathname = usePathname();
+
+    const onPhoneStep = pathname === "/add-phone" || pathname === "/verify-phone";
+    const needsPhone = user !== null && user.phoneVerified === false;
 
     useEffect(() => {
-        if (loading === false && user !== null) {
+        if (loading === true || user === null) {
+            return;
+        }
+        if (needsPhone) {
+            if (onPhoneStep === false) {
+                router.replace("/add-phone");
+            }
+        } else {
             router.replace("/");
         }
-    }, [loading, user, router]);
+    }, [loading, user, needsPhone, onPhoneStep, router]);
 
     // Juste après la connexion : le squelette de l'espace du rôle, sans écran blanc
-    if (user !== null) {
+    // (sauf pour les étapes du téléphone, où l'on affiche bien la page)
+    if (user !== null && (needsPhone && onPhoneStep) === false) {
         return <AppShellSkeleton role={user.role} />;
     }
 

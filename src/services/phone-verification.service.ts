@@ -25,7 +25,11 @@ export class PhoneVerificationService {
         private smsGateway: SmsGateway
     ) {}
 
-    // Envoie un code au numéro de l'utilisateur connecté
+    /**
+     * Envoie un code au numéro de l'utilisateur connecté
+     * @param userId 
+     * @returns 
+     */
     async sendCode(userId: number): Promise<{ phoneNumber: string; resendAfterSeconds: number }> {
         const user = await this.getUser(userId);
         const phone = this.requirePhone(user.phoneNumber);
