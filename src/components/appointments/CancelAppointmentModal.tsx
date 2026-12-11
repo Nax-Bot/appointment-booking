@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { apiPost, ApiError } from "@/lib/client/api-client";
+import { apiPost, ApiError } from "@/app/_lib/client/api-client";
 import { Role } from "@/types/api";
 import { AppointmentDetail, CancelAppointmentInput } from "@/types/booking";
-import { formatLongDate, toLocalParts } from "@/lib/client/format/unavailability-format";
+import { formatLongDate, toLocalParts } from "@/app/_lib/client/format/unavailability-format";
 import Modal from "@/components/ui/Modal";
 import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";

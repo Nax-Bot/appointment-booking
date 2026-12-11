@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "@/context/session-context";
-import { apiGet, ApiError } from "@/lib/client/api-client";
+import { apiGet, ApiError } from "@/app/_lib/client/api-client";
 import { Professional } from "@/types/api";
 import PageLoading from "@/components/ui/PageLoading";
 import ErrorMessage from "@/components/ui/ErrorMessage";

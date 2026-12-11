@@ -2,9 +2,9 @@
 
 import { SubmitEvent, useEffect, useState } from "react";
 import { Check, CreditCard, ShieldCheck } from "lucide-react";
-import { apiGet, apiPut, ApiError } from "@/lib/client/api-client";
+import { apiGet, apiPut, ApiError } from "@/app/_lib/client/api-client";
 import { PaymentAccountResult, PaymentAccountStatus, SetupPaymentAccountInput } from "@/types/payment";
-import { WEBHOOK_SECRET_PATTERN } from "@/lib/client/payment-rules";
+import { WEBHOOK_SECRET_PATTERN } from "@/app/_lib/client/payment-rules";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";

@@ -1,4 +1,4 @@
-import { getDateError } from "@/lib/client/validation/availability-validation";
+import { getDateError } from "@/app/_lib/client/validation/availability-validation";
 
 const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 

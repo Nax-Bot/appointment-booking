@@ -2,11 +2,11 @@
 
 import { SubmitEvent, useState } from "react";
 import { Lock } from "lucide-react";
-import { apiPatch, ApiError } from "@/lib/client/api-client";
+import { apiPatch, ApiError } from "@/app/_lib/client/api-client";
 import { useSession } from "@/context/session-context";
 import { Profile, UpdateAccountInput } from "@/types/account";
-import { NAME_CHANGE_COOLDOWN_DAYS } from "@/lib/client/account-rules";
-import { formatLongDate } from "@/lib/client/format/unavailability-format";
+import { NAME_CHANGE_COOLDOWN_DAYS } from "@/app/_lib/client/account-rules";
+import { formatLongDate } from "@/app/_lib/client/format/unavailability-format";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import ErrorMessage from "@/components/ui/ErrorMessage";

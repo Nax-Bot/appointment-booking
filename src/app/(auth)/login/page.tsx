@@ -4,7 +4,7 @@ import { Suspense, SubmitEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/context/session-context";
-import { ApiError } from "@/lib/client/api-client";
+import { ApiError } from "@/app/_lib/client/api-client";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Button from "@/components/ui/Button";

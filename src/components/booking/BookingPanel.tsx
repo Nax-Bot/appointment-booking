@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import PageLoading from "@/components/ui/PageLoading";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Banknote, CalendarCheck, Check, Clock } from "lucide-react";
-import { apiGet, apiPost, ApiError } from "@/lib/client/api-client";
+import { apiGet, apiPost, ApiError } from "@/app/_lib/client/api-client";
 import { Availability, Offer } from "@/types/api";
 import { AppointmentItem, CreateAppointmentInput, Slot, SlotsResult } from "@/types/booking";
-import { formatDuration, formatPrice } from "@/lib/client/format/format";
-import { getDateError } from "@/lib/client/validation/availability-validation";
-import { formatLongDate, toLocalParts } from "@/lib/client/format/unavailability-format";
-import { getStatusLabel, getTodayLocalDate } from "@/lib/client/format/booking-format";
+import { formatDuration, formatPrice } from "@/app/_lib/client/format/format";
+import { getDateError } from "@/app/_lib/client/validation/availability-validation";
+import { formatLongDate, toLocalParts } from "@/app/_lib/client/format/unavailability-format";
+import { getStatusLabel, getTodayLocalDate } from "@/app/_lib/client/format/booking-format";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";
@@ -18,7 +18,7 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import BookingStepper, { BookingStep } from "@/components/booking/BookingStepper";
 import BookingCalendar from "@/components/booking/BookingCalendar";
 import PayButton from "@/components/payments/PayButton";
-import { PAYMENT_HOLD_MINUTES } from "@/lib/client/payment-rules";
+import { PAYMENT_HOLD_MINUTES } from "@/app/_lib/client/payment-rules";
 
 const NOTES_MAX = 2000;
 

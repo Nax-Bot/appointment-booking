@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, ChevronRight } from "lucide-react";
 import { useSession } from "@/context/session-context";
-import { getInitials } from "@/lib/client/format/text-helpers";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
 
 // Le nom de chaque page, affiché dans le fil d'Ariane du bandeau
 const PAGE_TITLES: { prefix: string; title: string }[] = [

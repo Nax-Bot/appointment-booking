@@ -1,20 +1,26 @@
 "use client"; // Pour utiliser les clients components
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { apiGet, apiPost, ApiError } from "@/lib/client/api-client";
-import { startProgress, doneProgress } from "@/lib/client/ui/progress";
+import { apiGet, apiPost, ApiError } from "@/app/_lib/client/api-client";
+import { startProgress, doneProgress } from "@/app/_lib/client/ui/progress";
 import { AuthUser, RegisterInput, RegisterResult } from "@/types/api";
 
 // Ce que le contexte met à disposition de toutes les pages
 interface SessionContextValue {
     user: AuthUser | null;
     loading: boolean;
-    login: (email: string, password: string) => Promise<AuthUser>; // Login a pour type une fonction qui renvoie une AuthUser
-    register: (data: RegisterInput) => Promise<RegisterResult>; // renvoie user = null tant que l'e-mail n'est pas vérifié
-    verifyEmail: (email: string, code: string) => Promise<AuthUser>; // vérifie le code reçu par e-mail puis ouvre la session
-    resendCode: (email: string) => Promise<void>; // demande un nouveau code
-    updateUser: (changes: Partial<AuthUser>) => void; // met à jour l'utilisateur affiché (après une modification du profil)
-    logout: () => Promise<void>; // logout a pour type une fonction qui ne renvoie rien
+    // Login a pour type une fonction qui renvoie une AuthUser
+    login: (email: string, password: string) => Promise<AuthUser>; 
+    // renvoie user = null tant que l'e-mail n'est pas vérifié
+    register: (data: RegisterInput) => Promise<RegisterResult>;
+    // vérifie le code reçu par e-mail puis ouvre la session 
+    verifyEmail: (email: string, code: string) => Promise<AuthUser>; 
+    // demande un nouveau code
+    resendCode: (email: string) => Promise<void>; 
+    // met à jour l'utilisateur affiché (après une modification du profil)
+    updateUser: (changes: Partial<AuthUser>) => void; 
+     // logout a pour type une fonction qui ne renvoie rien
+    logout: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);

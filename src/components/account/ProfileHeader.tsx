@@ -2,7 +2,7 @@
 
 import { Mail, Pencil, Phone, ShieldCheck } from "lucide-react";
 import { useSession } from "@/context/session-context";
-import { getInitials } from "@/lib/client/format/text-helpers";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
 
 // La grande carte du haut d'une page de profil : rond d'initiales, nom, ligne de présentation,
 // coordonnées, et le bouton « Modifier le profil ».

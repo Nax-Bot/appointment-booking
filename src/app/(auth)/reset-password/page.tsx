@@ -3,9 +3,9 @@
 import { Suspense, SubmitEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { apiPost, ApiError } from "@/lib/client/api-client";
-import { getPasswordRuleError } from "@/lib/client/validation/form-validation";
-import { RESET_CODE_LIFETIME_MINUTES, RESET_RESEND_DELAY_SECONDS } from "@/lib/client/account-rules";
+import { apiPost, ApiError } from "@/app/_lib/client/api-client";
+import { getPasswordRuleError } from "@/app/_lib/client/validation/form-validation";
+import { RESET_CODE_LIFETIME_MINUTES, RESET_RESEND_DELAY_SECONDS } from "@/app/_lib/client/account-rules";
 import { MessageResult, ResetPasswordInput } from "@/types/account";
 import CodeInput, { CODE_LENGTH } from "@/components/auth/CodeInput";
 import AuthHeading from "@/components/auth/AuthHeading";

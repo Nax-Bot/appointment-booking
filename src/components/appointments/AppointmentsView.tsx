@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import PageLoading from "@/components/ui/PageLoading";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
-import { apiGet, ApiError } from "@/lib/client/api-client";
+import { apiGet, ApiError } from "@/app/_lib/client/api-client";
 import { Role } from "@/types/api";
 import { AppointmentDetail } from "@/types/booking";
 import ErrorMessage from "@/components/ui/ErrorMessage";

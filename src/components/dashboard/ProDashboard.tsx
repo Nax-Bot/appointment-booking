@@ -14,15 +14,15 @@ import {
     Sparkles,
 } from "lucide-react";
 import { useSession } from "@/context/session-context";
-import { apiGet, ApiError } from "@/lib/client/api-client";
+import { apiGet, ApiError } from "@/app/_lib/client/api-client";
 import { AppointmentDetail } from "@/types/booking";
-import { computeDashboardStats, DashboardStats } from "@/lib/client/data/dashboard-stats";
-import { clientName, clientPhone } from "@/lib/client/calendar/calendar-utils";
-import { getStatusLabel, getStatusStyle, getTodayLocalDate } from "@/lib/client/format/booking-format";
-import { formatPrice } from "@/lib/client/format/format";
-import { getInitials } from "@/lib/client/format/text-helpers";
-import { formatLongDate, toLocalParts } from "@/lib/client/format/unavailability-format";
-import { TONES } from "@/lib/client/calendar/calendar-theme";
+import { computeDashboardStats, DashboardStats } from "@/app/_lib/client/data/dashboard-stats";
+import { clientName, clientPhone } from "@/app/_lib/client/calendar/calendar-utils";
+import { getStatusLabel, getStatusStyle, getTodayLocalDate } from "@/app/_lib/client/format/booking-format";
+import { formatPrice } from "@/app/_lib/client/format/format";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
+import { formatLongDate, toLocalParts } from "@/app/_lib/client/format/unavailability-format";
+import { TONES } from "@/app/_lib/client/calendar/calendar-theme";
 import PageLoading from "@/components/ui/PageLoading";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PageHeader from "@/components/ui/PageHeader";

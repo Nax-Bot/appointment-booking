@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CreditCard } from "lucide-react";
-import { apiGet } from "@/lib/client/api-client";
+import { apiGet } from "@/app/_lib/client/api-client";
 import { PaymentAccountStatus } from "@/types/payment";
 
 // Un rappel sur le tableau de bord : « vous n'avez pas encore configuré le paiement en ligne ».

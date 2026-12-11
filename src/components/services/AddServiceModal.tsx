@@ -3,16 +3,16 @@
 import { FormEvent, useEffect, useState } from "react";
 import LottieLoader from "@/components/ui/LottieLoader";
 import { ArrowLeft } from "lucide-react";
-import { apiGet, apiPost, apiPut, ApiError } from "@/lib/client/api-client";
+import { apiGet, apiPost, apiPut, ApiError } from "@/app/_lib/client/api-client";
 import { CreateServiceInput, Offer, ServiceSuggestion, SetOfferInput } from "@/types/api";
-import { formatDuration, formatPrice } from "@/lib/client/format/format";
+import { formatDuration, formatPrice } from "@/app/_lib/client/format/format";
 import {
     NAME_MAX,
     getDurationError,
     getNameError,
     getPriceError,
     parseNumber,
-} from "@/lib/client/validation/offer-validation";
+} from "@/app/_lib/client/validation/offer-validation";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";

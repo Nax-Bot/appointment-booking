@@ -1,8 +1,8 @@
 "use client";
 
 import { SubmitEvent, useState } from "react";
-import { apiPost, ApiError } from "@/lib/client/api-client";
-import { getPasswordRuleError } from "@/lib/client/validation/form-validation";
+import { apiPost, ApiError } from "@/app/_lib/client/api-client";
+import { getPasswordRuleError } from "@/app/_lib/client/validation/form-validation";
 import { ChangePasswordInput, MessageResult } from "@/types/account";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Button from "@/components/ui/Button";

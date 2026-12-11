@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Search, Stethoscope, Users, X } from "lucide-react";
-import { apiGet, ApiError } from "@/lib/client/api-client";
+import { apiGet, ApiError } from "@/app/_lib/client/api-client";
 import { ServiceSuggestion } from "@/types/api";
 import { ProfessionalSearchItem } from "@/types/booking";
-import { SEARCH_PAUSE_MS } from "@/lib/client/ui/search-config";
+import { SEARCH_PAUSE_MS } from "@/app/_lib/client/ui/search-config";
 import PageLoading from "@/components/ui/PageLoading";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import { ProfessionalSuggestionCard, ServiceSuggestionCard } from "@/components/search/SuggestionCards";

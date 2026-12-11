@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ChevronRight } from "lucide-react";
-import { apiGet } from "@/lib/client/api-client";
+import { apiGet } from "@/app/_lib/client/api-client";
 import { AppointmentDetail } from "@/types/booking";
-import { getInitials } from "@/lib/client/format/text-helpers";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 // Petit bloc « Votre prochain rendez-vous » : le rendez-vous à venir le plus proche

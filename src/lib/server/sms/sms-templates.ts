@@ -7,7 +7,11 @@ export interface PaymentSmsInfo {
     professionalName: string;
 }
 
-// Le SMS envoyé au client quand son paiement est reçu (court : un SMS coûte par tranche de caractères)
+/**
+ * Construit le texte du SMS de confirmation de paiement.
+ * @param info 
+ * @returns {string} Le texte du SMS à envoyer au client
+ */
 export function buildPaymentConfirmedSms(info: PaymentSmsInfo): string {
     return (
         "Paiement reçu. RDV confirmé : " +

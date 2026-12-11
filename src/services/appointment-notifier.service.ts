@@ -15,12 +15,23 @@ export type CancelledBy = "CLIENT" | "PROFESSIONAL" | "SYSTEM";
 // RÈGLE IMPORTANTE : un email qui échoue ne doit JAMAIS faire échouer l'opération principale
 // (un paiement reçu reste valable même si le serveur d'emails est en panne). Les erreurs sont seulement affichées.
 export class AppointmentNotifier {
+    /**
+     * Parameter Properties
+     * @param appointmentRepository 
+     * @param emailSender 
+     * @param smsGateway 
+     */
     constructor(
         private appointmentRepository: AppointmentRepository,
         private emailSender: EmailSender,
         private smsGateway?: SmsGateway
     ) {}
 
+    /**
+     * Notifie les parties prenantes d'une confirmation de rendez-vous.
+     * @param {number} appointmentId 
+     * @returns 
+     */
     async notifyConfirmed(appointmentId: number): Promise<void> {
         try {
             const data = await this.load(appointmentId);
@@ -36,8 +47,13 @@ export class AppointmentNotifier {
         await this.sendPaymentSms(appointmentId);
     }
 
-    // SMS "paiement reçu" au client. Jamais bloquant : une erreur est seulement affichée.
-    // On n'écrit qu'à un numéro vérifié (un numéro non vérifié pourrait être celui de quelqu'un d'autre).
+    /**
+     * Envoie un SMS de confirmation de paiement au client.
+     * Jamais bloquant : une erreur est seulement affichée.
+     * On n'écrit qu'à un numéro vérifié (un numéro non vérifié pourrait être celui de quelqu'un d'autre).
+     * @param {number} appointmentId 
+     * @returns 
+     */
     private async sendPaymentSms(appointmentId: number): Promise<void> {
         if (!this.smsGateway) return;
         try {
@@ -50,6 +66,12 @@ export class AppointmentNotifier {
         }
     }
 
+    /**
+     * Notifie les parties prenantes d'une annulation de rendez-vous.
+     * @param {number} appointmentId 
+     * @param {CancelledBy} cancelledBy 
+     * @returns 
+     */
     async notifyCancelled(appointmentId: number, cancelledBy: CancelledBy): Promise<void> {
         try {
             const data = await this.load(appointmentId);
@@ -67,7 +89,11 @@ export class AppointmentNotifier {
         }
     }
 
-    // Charge le rendez-vous. Renvoie null s'il n'y a personne à prévenir côté client (rendez-vous d'invité).
+    /**
+     * Charge le rendez-vous. Renvoie null s'il n'y a personne à prévenir côté client (rendez-vous d'invité).
+     * @param {number} appointmentId 
+     * @returns 
+     */
     private async load(appointmentId: number) {
         const row = await this.appointmentRepository.findForNotification(appointmentId);
         if (!row || !row.client) {

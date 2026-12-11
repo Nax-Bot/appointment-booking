@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Banknote, CalendarPlus, ChevronRight, Clock, Phone } from "lucide-react";
 import { Role } from "@/types/api";
 import { AppointmentDetail } from "@/types/booking";
-import { formatPrice } from "@/lib/client/format/format";
-import { formatLongDate, toLocalParts } from "@/lib/client/format/unavailability-format";
-import { getStatusLabel, getStatusStyle } from "@/lib/client/format/booking-format";
-import { getInitials } from "@/lib/client/format/text-helpers";
-import { clientName, clientPhone } from "@/lib/client/calendar/calendar-utils";
+import { formatPrice } from "@/app/_lib/client/format/format";
+import { formatLongDate, toLocalParts } from "@/app/_lib/client/format/unavailability-format";
+import { getStatusLabel, getStatusStyle } from "@/app/_lib/client/format/booking-format";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
+import { clientName, clientPhone } from "@/app/_lib/client/calendar/calendar-utils";
 import PayButton from "@/components/payments/PayButton";
 import OutcomeActions, { canMarkOutcome } from "@/components/payments/OutcomeActions";
 

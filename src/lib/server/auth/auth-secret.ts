@@ -1,9 +1,13 @@
-// Le secret qui sert à signer les sessions (JWT) et à calculer l'empreinte des codes de vérification.
 // Un secret trop court se devine : en production on exige au moins 32 caractères.
 const MIN_SECRET_LENGTH = 32;
 
 let warned = false;
 
+/**
+ * Récupere le code secret dans le fichier .env 
+ * Le secret qui sert à signer les sessions (JWT) et à calculer l'empreinte des codes de vérification.
+ * @returns {string} le Code de secret [ Dans .env ]
+ */
 export function getAuthSecret(): string {
     const secret = process.env.AUTH_SECRET;
 

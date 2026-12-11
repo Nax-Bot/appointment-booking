@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
-import { apiGet } from "@/lib/client/api-client";
+import { apiGet } from "@/app/_lib/client/api-client";
 import { ProfessionalSearchItem } from "@/types/booking";
 import { ProfessionalSuggestionCard } from "@/components/search/SuggestionCards";
 

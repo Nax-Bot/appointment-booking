@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Stethoscope } from "lucide-react";
 import { ServiceSuggestion } from "@/types/api";
 import { ProfessionalSearchItem } from "@/types/booking";
-import { getInitials } from "@/lib/client/format/text-helpers";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
 
 // Les deux cartes « format suggestion » (centrées, avec un rond en haut).
 // Elles servent à la fois pour les suggestions (carrousel) ET pour les résultats de recherche,

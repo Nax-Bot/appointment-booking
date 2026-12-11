@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import PageLoading from "@/components/ui/PageLoading";
 import { CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
-import { apiDelete, apiGet, ApiError } from "@/lib/client/api-client";
+import { apiDelete, apiGet, ApiError } from "@/app/_lib/client/api-client";
 import { Availability } from "@/types/api";
-import { getDayName } from "@/lib/client/format/days";
-import { formatValidity } from "@/lib/client/format/format";
+import { getDayName } from "@/app/_lib/client/format/days";
+import { formatValidity } from "@/app/_lib/client/format/format";
 import {
     AvailabilityGroup,
     describeGroup,
     formatDays,
     groupAvailabilities,
-} from "@/lib/client/data/availability-groups";
+} from "@/app/_lib/client/data/availability-groups";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import ErrorMessage from "@/components/ui/ErrorMessage";

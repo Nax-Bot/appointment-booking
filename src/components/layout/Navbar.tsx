@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { CalendarCheck, ChevronDown, LogOut } from "lucide-react";
 import { useSession } from "@/context/session-context";
-import { getInitials } from "@/lib/client/format/text-helpers";
+import { getInitials } from "@/app/_lib/client/format/text-helpers";
 import RoutePrefetcher from "@/components/layout/RoutePrefetcher";
 import LottieLoader from "@/components/ui/LottieLoader";
 

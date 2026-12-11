@@ -10,8 +10,13 @@ import {
 
 const PAPI_PAYMENT_LINKS_URL = "https://app.papi.mg/engine/api/payment-links";
 
-// La vraie version : appelle l'API de Papi avec fetch.
 export class PapiGateway implements PaymentGateway {
+    /**
+     * Crée un lien de paiement auprès de Papi
+     * @param {GatewayCredentials} credentials 
+     * @param {CreatePaymentLinkInput} input 
+     * @returns {Promise<PaymentLink>} 
+     */
     async createPaymentLink(credentials: GatewayCredentials, input: CreatePaymentLinkInput): Promise<PaymentLink> {
         const body: Record<string, unknown> = {
             clientName: input.clientName,
@@ -72,7 +77,13 @@ export class PapiGateway implements PaymentGateway {
         };
     }
 
-    // Relit un lien : GET /engine/api/payment-links/{notre référence}
+    /**
+     * Relit un lien : GET /engine/api/payment-links/{notre référence}
+     * Récupère le statut d'un lien de paiement auprès de Papi
+     * @param {GatewayCredentials} credentials 
+     * @param {string} reference 
+     * @returns {Promise<PaymentLinkStatus>}
+     */
     async getPaymentLinkStatus(credentials: GatewayCredentials, reference: string): Promise<PaymentLinkStatus> {
         let response: Response;
         try {

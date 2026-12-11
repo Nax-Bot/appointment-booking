@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CreditCard } from "lucide-react";
-import { apiPost, ApiError } from "@/lib/client/api-client";
+import { apiPost, ApiError } from "@/app/_lib/client/api-client";
 import { StartPaymentResult } from "@/types/payment";
 import Button from "@/components/ui/Button";
 
